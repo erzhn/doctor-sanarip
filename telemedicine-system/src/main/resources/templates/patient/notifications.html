@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Уведомления</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="container">
+    <nav class="navbar">
+        <h2>Уведомления</h2>
+        <div>
+            <a href="/patient/dashboard">← Назад</a> |
+            <a href="/logout">Выход</a>
+        </div>
+    </nav>
+
+    <div class="dashboard">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3>Все уведомления</h3>
+            <button onclick="markAllAsRead()" class="btn btn-secondary btn-sm">
+                ✓ Отметить все как прочитанные
+            </button>
+        </div>
+
+        <div th:if="${#lists.isEmpty(notifications)}" class="empty-state">
+            <div class="empty-icon">🔔</div>
+            <p>У вас нет уведомлений</p>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(notifications)}" class="notifications-list" style="max-height: none;">
+            <div th:each="notification : ${notifications}"
+                 th:class="'notification-item' + (${!notification.isRead} ? ' unread' : '')"
+                 class="notification-item"
+                 th:onclick="'markAsRead(' + ${notification.id} + ')'">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                    <strong th:text="${notification.title}"></strong>
+                    <span style="font-size: 12px; color: #999;"
+                          th:text="${#temporals.format(notification.createdAt, 'dd.MM.yyyy HH:mm')}"></span>
+                </div>
+                <p style="margin: 0; color: #666;" th:text="${notification.message}"></p>
+
+                <div th:if="${notification.type == 'SUCCESS'}"
+                     style="margin-top: 10px; color: #28a745; font-size: 12px;">
+                    ✓ Успешно
+                </div>
+                <div th:if="${notification.type == 'WARNING'}"
+                     style="margin-top: 10px; color: #ffc107; font-size: 12px;">
+                    ⚠ Внимание
+                </div>
+                <div th:if="${notification.type == 'ERROR'}"
+                     style="margin-top: 10px; color: #dc3545; font-size: 12px;">
+                    ❌ Ошибка
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function markAsRead(id) {
+        fetch(`/patient/notifications/mark-read/${id}`, {
+            method: 'POST'
+        }).then(() => {
+            const item = event.currentTarget;
+            item.classList.remove('unread');
+        });
+    }
+
+    function markAllAsRead() {
+        // Отметить все как прочитанные
+        const items = document.querySelectorAll('.notification-item.unread');
+        items.forEach(item => {
+            item.classList.remove('unread');
+        });
+
+        alert('Все уведомления отмечены как прочитанные');
+    }
+</script>
+</body>
+</html>

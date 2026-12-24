@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Профиль врача</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="container">
+    <nav class="navbar">
+        <h2>Профиль врача</h2>
+        <div>
+            <a href="/patient/doctors">← Назад к списку</a> |
+            <a href="/logout">Выход</a>
+        </div>
+    </nav>
+
+    <div class="doctor-profile-page">
+        <div class="doctor-profile-header">
+            <div class="doctor-avatar">
+                <img th:src="${doctor.avatarUrl}" alt="Фото врача">
+                <span th:if="${doctor.isOnline}" class="online-indicator"></span>
+            </div>
+            <div class="doctor-info">
+                <h2 th:text="${doctor.user.fullName}"></h2>
+                <p class="specialty-large" th:text="${doctor.specialty}"></p>
+
+                <div class="rating-display">
+                    <div class="stars">
+                            <span th:each="i : ${#numbers.sequence(1, 5)}"
+                                  th:class="${i <= doctor.rating ? 'star filled' : 'star'}">★</span>
+                    </div>
+                    <span class="rating-text">
+                            <strong th:text="${doctor.rating}">0.0</strong>
+                            (<span th:text="${doctor.totalReviews}">0</span> отзывов)
+                        </span>
+                </div>
+
+                <div class="doctor-meta">
+                    <span>💼 Опыт: <strong th:text="${doctor.yearsExperience} + ' лет'">0 лет</strong></span>
+                    <span>💰 Консультация: <strong th:text="${doctor.consultationPrice} + ' ₸'">0 ₸</strong></span>
+                    <span>🗣️ <span th:text="${doctor.languages}">Русский</span></span>
+                </div>
+
+                <div class="action-buttons">
+                    <a th:href="@{/patient/book-appointment/{id}(id=${doctor.user.id})}"
+                       class="btn btn-primary">
+                        📅 Записаться на прием
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="doctor-profile-body">
+            <div class="profile-section">
+                <h3>О враче</h3>
+                <p th:text="${doctor.bio}"></p>
+            </div>
+
+            <div class="profile-section">
+                <h3>Отзывы пациентов (<span th:text="${#lists.size(reviews)}">0</span>)</h3>
+
+                <div th:if="${#lists.isEmpty(reviews)}" class="empty-state">
+                    <p>Пока нет отзывов</p>
+                </div>
+
+                <div th:if="${!#lists.isEmpty(reviews)}" class="reviews-list">
+                    <div th:each="review : ${reviews}" class="review-card">
+                        <div class="review-header">
+                            <div>
+                                <strong th:text="${review.patient.fullName}">Пациент</strong>
+                                <div class="review-stars">
+                                        <span th:each="i : ${#numbers.sequence(1, 5)}"
+                                              th:class="${i <= review.rating ? 'star filled' : 'star'}">★</span>
+                                </div>
+                            </div>
+                            <span class="review-date"
+                                  th:text="${#temporals.format(review.createdAt, 'dd.MM.yyyy')}"></span>
+                        </div>
+                        <p class="review-comment" th:text="${review.comment}"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

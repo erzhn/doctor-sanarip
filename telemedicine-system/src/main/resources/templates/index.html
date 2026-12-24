@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система онлайн-консультаций</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="container">
+    <header class="header">
+        <h1>🏥 Система онлайн-консультаций</h1>
+        <p class="subtitle">Учебный проект: пациент ↔ врач ↔ запись</p>
+    </header>
+
+    <div class="welcome-section">
+        <h2>Добро пожаловать!</h2>
+        <p>Записывайтесь к врачам онлайн и управляйте консультациями.</p>
+
+        <div class="features">
+            <div class="feature-card">
+                <h3>👨‍⚕️ Врачи</h3>
+                <p>Профили врачей со специальностью</p>
+            </div>
+            <div class="feature-card">
+                <h3>📅 Записи</h3>
+                <p>Бронирование и статусы консультаций</p>
+            </div>
+            <div class="feature-card">
+                <h3>🔒 Роли</h3>
+                <p>PATIENT / DOCTOR / ADMIN</p>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            <a href="/login" class="btn btn-primary">Войти</a>
+            <a href="/register" class="btn btn-secondary">Регистрация</a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>&copy; 2025 Telemedicine System. Учебный проект.</p>
+    </footer>
+</div>
+</body>
+</html>
