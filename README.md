@@ -91,7 +91,7 @@ Java 17+, Spring Boot 3.5, Spring Security (сессии для сайта, JWT 
 .\mvnw.cmd verify
 ```
 
-Тесты сами поднимают временный PostgreSQL. Docker не нужен, рабочая база не затрагивается. Те же проверки выполняет GitHub Actions при каждом push и pull request.
+Тесты сами поднимают временный PostgreSQL. Docker не нужен, рабочая база не затрагивается. Те же проверки выполняет GitHub Actions для каждого pull request и после изменений в `main`.
 
 ## REST API
 
