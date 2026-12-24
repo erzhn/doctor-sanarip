@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Оплата', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <section class="card auth">
+        <h1>Оплата</h1>
+        <p>Онлайн-оплата ещё в разработке. Заказ можно оплатить при получении.</p>
+        <a class="btn" th:href="@{/patient/orders}">К заказам</a>
+    </section>
+</div>
+</body>
+</html>

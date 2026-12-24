@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Регистрация', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <section class="card auth">
+        <h1>Регистрация</h1>
+        <form class="form" th:action="@{/register}" th:object="${form}" method="post">
+            <p class="alert alert--danger" role="alert" th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></p>
+            <label class="field"><span>Кто вы</span>
+                <select th:field="*{role}" data-role-select required>
+                    <option value="PATIENT">Пациент</option>
+                    <option value="DOCTOR">Врач</option>
+                </select>
+                <span class="field-error" th:if="${#fields.hasErrors('role')}" th:errors="*{role}"></span></label>
+            <label class="field"><span>ФИО</span>
+                <input type="text" th:field="*{fullName}" autocomplete="name" required maxlength="160">
+                <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></span></label>
+            <label class="field"><span>Логин</span>
+                <input type="text" th:field="*{username}" autocomplete="username" autocapitalize="none" required minlength="3" maxlength="50">
+                <span class="field-error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></span></label>
+            <label class="field"><span>Пароль</span>
+                <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="8">
+                <small>Не короче 8 символов</small>
+                <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span><span class="field-error" th:if="${#fields.hasErrors('passwordFitsBcrypt')}" th:errors="*{passwordFitsBcrypt}"></span></label>
+            <div class="fields">
+            <label class="field"><span>Телефон</span>
+                <input type="tel" th:field="*{phone}" autocomplete="tel" maxlength="30" placeholder="+996 700 000 000">
+                <span class="field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></span></label>
+            <label class="field"><span>Почта</span>
+                <input type="email" th:field="*{email}" autocomplete="email" maxlength="120">
+                <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span></label>
+            </div>
+            <div class="form" data-doctor-fields>
+                <label class="field"><span>Специальность</span>
+                    <select th:field="*{specialtyId}">
+                        <option value="">Выберите</option>
+                        <option th:each="s : ${specialties}" th:value="${s.id}" th:text="${s.name}"></option>
+                    </select>
+                    <span class="field-error" th:if="${#fields.hasErrors('specialtyId')}" th:errors="*{specialtyId}"></span><span class="field-error" th:if="${#fields.hasErrors('specialtyChosen')}" th:errors="*{specialtyChosen}"></span></label>
+                <label class="field"><span>О себе</span><textarea th:field="*{bio}" maxlength="2000"></textarea><span class="field-error" th:if="${#fields.hasErrors('bio')}" th:errors="*{bio}"></span></label>
+            </div>
+            <button class="btn" type="submit">Создать аккаунт</button>
+        </form>
+        <p>Уже есть аккаунт? <a th:href="@{/login}">Войдите</a></p>
+    </section>
+</div>
+</body>
+</html>

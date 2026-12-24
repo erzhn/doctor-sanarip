@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Мои приёмы', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head">
+        <div>
+            <h1>Мои приёмы</h1>
+            <p class="muted" th:text="${doctor.specialty.name}"></p>
+        </div>
+        <a class="btn btn--ghost" th:href="@{/doctor/slots}">Расписание</a>
+    </div>
+    <p class="alert alert--warning" th:unless="${doctor.approved}">Администратор ещё не проверил ваш профиль, поэтому пациенты вас не видят. Расписание можно заполнить уже сейчас.</p>
+    <div class="stats">
+        <div class="stat"><strong th:text="${waiting}"></strong><span>ждут подтверждения</span></div>
+        <div class="stat"><strong th:text="${confirmed}"></strong><span>подтверждено</span></div>
+        <div class="stat"><strong th:text="${completed}"></strong><span>завершено</span></div>
+    </div>
+    <section class="card">
+        <div class="empty" th:if="${#lists.isEmpty(appointments)}">
+            <p>К вам пока никто не записан. Добавьте свободное время в расписание.</p>
+        </div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(appointments)}">
+            <table>
+                <thead><tr><th>Дата и время</th><th>Пациент</th><th>Статус</th><th>Действия</th></tr></thead>
+                <tbody>
+                <tr th:each="a : ${appointments}">
+                    <td><time th:text="${#temporals.format(a.dateTime, 'dd.MM.yyyy HH:mm')}"></time></td>
+                    <td th:text="${a.patient.fullName}"></td>
+                    <td><span th:replace="~{fragments/parts :: status(${a.status})}"></span></td>
+                    <td>
+                        <div class="row">
+                            <form th:if="${a.status.name() == 'PENDING'}" th:action="@{/doctor/confirm-appointment/{id}(id=${a.id})}" method="post">
+                                <button class="btn btn--sm" type="submit">Подтвердить</button>
+                            </form>
+                            <a class="btn btn--sm btn--ghost" th:unless="${a.status.name() == 'CANCELLED'}" th:href="@{/doctor/consultation/{id}(id=${a.id})}">Открыть</a>
+                            <form th:if="${a.open}" th:action="@{/doctor/cancel-appointment/{id}(id=${a.id})}" method="post" data-confirm="Отменить запись пациента?">
+                                <button class="btn btn--sm btn--danger" type="submit">Отменить</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{fragments/layout :: page('Онлайн-консультации с врачами', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <section class="hero">
+        <h1>Приём у врача без очереди</h1>
+        <p>Выберите врача и свободное время, поговорите в чате после подтверждения и получите рецепт в личном кабинете.</p>
+        <div class="row" sec:authorize="!isAuthenticated()">
+            <a class="btn" th:href="@{/register}">Зарегистрироваться</a>
+            <a class="btn btn--ghost" th:href="@{/login}">Войти</a>
+        </div>
+        <div class="row" sec:authorize="isAuthenticated()">
+            <a class="btn" th:href="@{/home}">Открыть кабинет</a>
+        </div>
+    </section>
+    <div class="grid">
+        <section class="card"><h2>Пациенту</h2><p>Поиск врача по специальности и рейтингу, запись на свободное время, перенос и отмена, рецепты и заказ лекарств.</p></section>
+        <section class="card"><h2>Врачу</h2><p>Своё расписание, подтверждение записей, медицинская запись и рецепты по каждой консультации.</p></section>
+        <section class="card"><h2>Клинике</h2><p>Проверка врачей, управление пользователями, справочники, заказы и статистика.</p></section>
+    </div>
+</div>
+</body>
+</html>

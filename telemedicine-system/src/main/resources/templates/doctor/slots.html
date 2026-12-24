@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Расписание', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head"><h1>Расписание</h1></div>
+    <section class="card">
+        <h2>Добавить время</h2>
+        <form class="form" th:action="@{/doctor/slots}" method="post">
+            <div class="fields">
+                <label class="field"><span>Первый день</span><input type="date" name="date" th:min="${today}" th:value="${tomorrow}" required></label>
+                <label class="field"><span>С</span><input type="time" name="from" value="09:00" required></label>
+                <label class="field"><span>До</span><input type="time" name="to" value="13:00" required></label>
+                <label class="field"><span>Один приём, минут</span><input type="number" name="durationMinutes" value="30" min="10" max="180" step="5" required></label>
+                <label class="field"><span>Дней подряд</span><input type="number" name="days" value="1" min="1" max="30" required></label>
+            </div>
+            <div><button class="btn" type="submit">Добавить слоты</button></div>
+        </form>
+    </section>
+    <section class="card">
+        <h2>Ближайшее время</h2>
+        <p class="empty" th:if="${schedule.isEmpty()}">Слотов пока нет. Добавьте время выше, чтобы пациенты могли записаться.</p>
+        <div class="day" th:each="day : ${schedule}">
+            <h3 th:text="${#strings.capitalize(#temporals.format(day.key, 'EEEE, d MMMM'))}"></h3>
+            <div class="slots">
+                <th:block th:each="view : ${day.value}" th:with="time=${#temporals.format(view.slot.startTime, 'HH:mm')}">
+                    <span class="slot-chip slot-chip--busy" th:if="${view.busy}" th:text="|${time} занято|"></span>
+                    <form class="slot-chip" th:unless="${view.busy}" th:action="@{/doctor/slots/{id}/delete(id=${view.slot.id})}" method="post">
+                        <span th:text="${time}"></span><button type="submit" th:attr="aria-label=|Удалить слот ${time}|">×</button>
+                    </form>
+                </th:block>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>

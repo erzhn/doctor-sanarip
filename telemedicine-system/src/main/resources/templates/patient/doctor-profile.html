@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${doctor.user.fullName}, ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head">
+        <div>
+            <h1 th:text="${doctor.user.fullName}"></h1>
+            <p class="muted" th:text="${doctor.specialty.name}"></p>
+        </div>
+        <a class="btn" th:href="@{/patient/book-appointment/{id}(id=${doctor.id})}">Записаться на приём</a>
+    </div>
+    <div class="split">
+        <section class="card">
+            <h2>О враче</h2>
+            <p class="pre" th:if="${!#strings.isEmpty(doctor.bio)}" th:text="${doctor.bio}"></p>
+            <dl class="facts">
+                <dt>Стаж, лет</dt><dd th:text="${doctor.yearsExperience}"></dd>
+                <dt>Приём</dt><dd th:text="${#numbers.formatDecimal(doctor.consultationPrice, 1, 'NONE', 2, 'COMMA') + ' сом'}"></dd>
+                <dt>Языки</dt><dd th:text="${doctor.languages}"></dd>
+                <dt>Рейтинг</dt>
+                <dd th:if="${doctor.totalReviews > 0}"><span th:replace="~{fragments/parts :: stars(${doctor.rating})}"></span> <span th:text="${doctor.rating}"></span></dd>
+                <dd th:if="${doctor.totalReviews == 0}">Пока нет оценок</dd>
+            </dl>
+        </section>
+        <section class="card">
+            <h2>Отзывы</h2>
+            <p class="empty" th:if="${#lists.isEmpty(reviews)}">Отзывов пока нет.</p>
+            <ul class="list" th:unless="${#lists.isEmpty(reviews)}">
+                <li th:each="r : ${reviews}">
+                    <div class="row row--between">
+                        <span th:replace="~{fragments/parts :: stars(${r.rating})}"></span>
+                        <time class="muted small" th:text="${#temporals.format(r.createdAt, 'dd.MM.yyyy')}"></time>
+                    </div>
+                    <p class="pre" th:if="${r.comment}" th:text="${r.comment}"></p>
+                    <p class="muted small">Пациент после приёма</p>
+                </li>
+            </ul>
+        </section>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Аптека', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head">
+        <h1>Аптека</h1>
+        <a class="btn btn--ghost" th:href="@{/patient/cart}">Корзина<span class="count" th:if="${cartCount > 0}" th:text="${cartCount}"></span></a>
+    </div>
+    <p class="card empty" th:if="${#lists.isEmpty(medicines)}">Каталог пока пуст.</p>
+    <div class="grid">
+        <article class="card" th:each="m : ${medicines}" th:with="locked=${m.prescriptionRequired and !prescribed.contains(m.id)}">
+            <div>
+                <h2 th:text="${m.name}"></h2>
+                <p class="muted" th:text="${m.description}"></p>
+            </div>
+            <p th:if="${m.prescriptionRequired}"><span class="badge" th:classappend="${locked} ? 'badge--warning' : 'badge--success'" th:text="${locked ? 'Нужен рецепт' : 'Рецепт есть'}"></span></p>
+            <div class="row row--between">
+                <strong th:text="${#numbers.formatDecimal(m.price, 1, 'NONE', 2, 'COMMA') + ' сом'}"></strong>
+                <form th:unless="${locked}" th:action="@{/patient/cart/add}" method="post">
+                    <input type="hidden" name="medicineId" th:value="${m.id}">
+                    <button class="btn btn--sm" type="submit">В корзину</button>
+                </form>
+            </div>
+        </article>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<span th:fragment="status(value)" class="badge" th:classappend="'badge--' + ${value.badge}" th:text="${value.title}"></span>
+
+<span th:fragment="stars(value)" class="stars" role="img" th:attr="aria-label=|Оценка ${value} из 5|"
+      th:text="${#strings.repeat('★', T(java.lang.Math).round(value.doubleValue())) + #strings.repeat('☆', 5 - T(java.lang.Math).round(value.doubleValue()))}"></span>
+
+<!-- Столбики по месяцам: координаты считает MonthlyChart -->
+<th:block th:fragment="chart(data)">
+    <svg class="chart" viewBox="0 0 360 145" role="img" aria-label="Число консультаций по месяцам">
+        <line class="axis" x1="0" y1="120.5" x2="360" y2="120.5"/>
+        <g th:each="bar : ${data.bars}">
+            <title th:text="|${bar.label}: ${bar.count}|"></title>
+            <rect class="hit" th:attr="x=${bar.center - 30}" y="0" width="60" height="145"/>
+            <path class="bar" th:attr="d=${bar.path}"/>
+            <text class="value" th:attr="x=${bar.center},y=${bar.labelY}" th:text="${bar.count}"></text>
+            <text th:attr="x=${bar.center}" y="138" th:text="${bar.label}"></text>
+        </g>
+    </svg>
+    <table class="sr-only">
+        <caption>Число консультаций по месяцам</caption>
+        <tr th:each="bar : ${data.bars}"><th th:text="${bar.label}"></th><td th:text="${bar.count}"></td></tr>
+    </table>
+</th:block>
+
+</body>
+</html>

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Видеоконсультация', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <section class="card auth">
+        <h1>Видеоконсультация</h1>
+        <p>Видеосвязь ещё в разработке. Пока общайтесь с собеседником в чате: он открыт у каждой подтверждённой записи.</p>
+        <a class="btn" th:href="@{/home}">К моим приёмам</a>
+    </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Врачи', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head"><h1>Врачи</h1></div>
+    <form class="card form form--row" method="get" th:action="@{/patient/doctors}">
+        <label class="field"><span>Врач или специальность</span><input type="search" name="q" th:value="${q}" maxlength="100"></label>
+        <label class="field"><span>Специальность</span>
+            <select name="specialtyId">
+                <option value="">Любая</option>
+                <option th:each="s : ${specialties}" th:value="${s.id}" th:text="${s.name}" th:selected="${s.id == specialtyId}"></option>
+            </select></label>
+        <label class="field"><span>Рейтинг</span>
+            <select name="minRating">
+                <option value="">Любой</option>
+                <option value="4" th:selected="${minRating != null and minRating.intValue() == 4}">от 4</option>
+                <option value="3" th:selected="${minRating != null and minRating.intValue() == 3}">от 3</option>
+            </select></label>
+        <label class="field"><span>Порядок</span>
+            <select name="sort">
+                <option value="">По имени</option>
+                <option value="rating" th:selected="${sort == 'rating'}">По рейтингу</option>
+                <option value="price" th:selected="${sort == 'price'}">По стоимости</option>
+            </select></label>
+        <button class="btn" type="submit">Найти</button>
+    </form>
+    <div class="card empty" th:if="${#lists.isEmpty(doctors)}">
+        <p>Никого не нашли. Попробуйте убрать часть фильтров.</p>
+        <a class="btn btn--ghost btn--sm" th:href="@{/patient/doctors}">Сбросить фильтры</a>
+    </div>
+    <div class="grid" th:unless="${#lists.isEmpty(doctors)}">
+        <article class="card" th:each="d : ${doctors}">
+            <div>
+                <h2><a th:href="@{/patient/doctor/{id}(id=${d.id})}" th:text="${d.user.fullName}"></a></h2>
+                <p class="muted" th:text="${d.specialty.name}"></p>
+            </div>
+            <p class="small" th:if="${d.totalReviews > 0}"><span th:replace="~{fragments/parts :: stars(${d.rating})}"></span>
+                <span th:text="|${d.rating} (отзывов: ${d.totalReviews})|"></span></p>
+            <p class="small muted" th:if="${d.totalReviews == 0}">Отзывов пока нет</p>
+            <p th:if="${!#strings.isEmpty(d.bio)}" th:text="${#strings.abbreviate(d.bio, 140)}"></p>
+            <div class="row row--between">
+                <strong th:text="${#numbers.formatDecimal(d.consultationPrice, 1, 'NONE', 2, 'COMMA') + ' сом'}"></strong>
+                <a class="btn btn--sm" th:href="@{/patient/book-appointment/{id}(id=${d.id})}">Записаться</a>
+            </div>
+        </article>
+    </div>
+</div>
+</body>
+</html>

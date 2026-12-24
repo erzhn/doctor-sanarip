@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Консультация', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head">
+        <div>
+            <h1 th:text="${appointment.patient.fullName}"></h1>
+            <p class="muted">Приём <time th:text="${#temporals.format(appointment.dateTime, 'dd.MM.yyyy HH:mm')}"></time></p>
+        </div>
+        <span th:replace="~{fragments/parts :: status(${appointment.status})}"></span>
+    </div>
+    <div class="row">
+        <form th:if="${appointment.status.name() == 'PENDING'}" th:action="@{/doctor/confirm-appointment/{id}(id=${appointment.id})}" method="post"><button class="btn" type="submit">Подтвердить запись</button></form>
+        <form th:if="${appointment.status.name() == 'CONFIRMED'}" th:action="@{/doctor/consultation/{id}/start(id=${appointment.id})}" method="post"><button class="btn" type="submit">Начать консультацию</button></form>
+        <form th:if="${appointment.status.name() == 'IN_PROGRESS'}" th:action="@{/doctor/consultation/{id}/complete(id=${appointment.id})}" method="post"><button class="btn" type="submit">Завершить консультацию</button></form>
+        <a class="btn btn--ghost" th:if="${appointment.chatAvailable}" th:href="@{/chat/{id}(id=${appointment.id})}">Открыть чат</a>
+        <a class="btn btn--ghost" th:if="${appointment.chatAvailable and !appointment.completed}" th:href="@{/video-consultation}">Видеосвязь</a>
+    </div>
+    <section class="card">
+        <h2>Пациент</h2>
+        <dl class="facts">
+            <dt>Телефон</dt><dd th:text="${appointment.patient.phone ?: 'не указан'}"></dd>
+            <dt>Почта</dt><dd th:text="${appointment.patient.email ?: 'не указана'}"></dd>
+            <th:block th:if="${appointment.startedAt}"><dt>Начало</dt><dd th:text="${#temporals.format(appointment.startedAt, 'dd.MM.yyyy HH:mm')}"></dd></th:block>
+            <th:block th:if="${appointment.finishedAt}"><dt>Окончание</dt><dd th:text="${#temporals.format(appointment.finishedAt, 'dd.MM.yyyy HH:mm')}"></dd></th:block>
+        </dl>
+    </section>
+    <p class="alert" th:unless="${appointment.recordable}">Медицинская запись и рецепты станут доступны, когда вы начнёте консультацию.</p>
+    <div class="split" th:if="${appointment.recordable}">
+        <section class="card">
+            <h2>Медицинская запись</h2>
+            <form class="form" th:action="@{/doctor/consultation/{id}/record(id=${appointment.id})}" th:object="${recordForm}" method="post">
+                <label class="field"><span>Диагноз</span>
+                <input type="text" th:field="*{diagnosis}" required maxlength="1000">
+                <span class="field-error" th:if="${#fields.hasErrors('diagnosis')}" th:errors="*{diagnosis}"></span></label>
+                <label class="field"><span>Жалобы и заметки</span><textarea th:field="*{notes}" maxlength="5000"></textarea><span class="field-error" th:if="${#fields.hasErrors('notes')}" th:errors="*{notes}"></span></label>
+                <label class="field"><span>Рекомендации</span><textarea th:field="*{recommendations}" maxlength="5000"></textarea><span class="field-error" th:if="${#fields.hasErrors('recommendations')}" th:errors="*{recommendations}"></span></label>
+                <small class="muted">Пациент увидит всё, что здесь написано.</small>
+                <div><button class="btn" type="submit">Сохранить запись</button></div>
+            </form>
+        </section>
+        <section class="card">
+            <h2>Рецепты</h2>
+            <ul class="list" th:unless="${#lists.isEmpty(prescriptions)}">
+                <li th:each="p : ${prescriptions}">
+                    <h3 th:text="${p.medicine.name}"></h3>
+                    <p th:text="${p.dosage}"></p>
+                    <p class="muted" th:if="${!#strings.isEmpty(p.instructions)}" th:text="${p.instructions}"></p>
+                    <form th:action="@{/doctor/consultation/{id}/prescriptions/{pid}/delete(id=${appointment.id}, pid=${p.id})}" method="post" data-confirm="Удалить рецепт?">
+                        <button class="btn btn--sm btn--danger" type="submit">Удалить</button>
+                    </form>
+                </li>
+            </ul>
+            <form class="form" th:action="@{/doctor/consultation/{id}/prescriptions(id=${appointment.id})}" method="post">
+                <label class="field"><span>Лекарство</span>
+                    <select name="medicineId" required>
+                        <option value="">Выберите</option>
+                        <option th:each="m : ${medicines}" th:value="${m.id}" th:text="${m.name}"></option>
+                    </select></label>
+                <label class="field"><span>Дозировка</span><input name="dosage" maxlength="200" placeholder="1 таблетка 2 раза в день" required></label>
+                <label class="field"><span>Как принимать</span><input name="instructions" maxlength="500" placeholder="После еды, 5 дней"></label>
+                <div><button class="btn" type="submit">Выписать рецепт</button></div>
+            </form>
+        </section>
+    </div>
+</div>
+</body>
+</html>

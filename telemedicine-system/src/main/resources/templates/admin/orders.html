@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Заказы', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head"><h1>Заказы лекарств</h1></div>
+    <p class="card empty" th:if="${#lists.isEmpty(orders)}">Заказов пока нет.</p>
+    <section class="card" th:each="o : ${orders}">
+        <p class="muted" th:text="${o.patient.fullName}"></p>
+        <div class="row row--between">
+            <h2 th:text="|Заказ №${o.id}|"></h2>
+            <span th:replace="~{fragments/parts :: status(${o.status})}"></span>
+        </div>
+        <ul class="list">
+            <li th:each="i : ${o.items}">
+                <div class="row row--between"><span th:text="|${i.medicine.name} × ${i.quantity}|"></span><span class="num" th:text="${#numbers.formatDecimal(i.sum, 1, 'NONE', 2, 'COMMA') + ' сом'}"></span></div>
+            </li>
+        </ul>
+        <div class="row row--between">
+            <time class="muted small" th:text="${#temporals.format(o.createdAt, 'dd.MM.yyyy HH:mm')}"></time>
+            <strong th:text="${#numbers.formatDecimal(o.total, 1, 'NONE', 2, 'COMMA') + ' сом'}"></strong>
+        </div>
+        <div class="row" th:if="${o.status.next() != null}">
+            <form th:action="@{/admin/orders/{id}/advance(id=${o.id})}" method="post"><button class="btn btn--sm" type="submit" th:text="|Перевести: ${o.status.next().title}|"></button></form>
+            <form th:action="@{/admin/orders/{id}/cancel(id=${o.id})}" method="post" data-confirm="Отменить заказ?"><button class="btn btn--sm btn--danger" type="submit">Отменить</button></form>
+        </div>
+    </section>
+</div>
+</body>
+</html>

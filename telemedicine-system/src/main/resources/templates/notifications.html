@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Уведомления', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head">
+        <h1>Уведомления</h1>
+        <form th:if="${unreadCount != null and unreadCount > 0}" th:action="@{/notifications/read-all}" method="post">
+            <button class="btn btn--ghost btn--sm" type="submit">Прочитать все</button>
+        </form>
+    </div>
+    <section class="card">
+        <p class="empty" th:if="${#lists.isEmpty(notifications)}">Здесь появятся сообщения о записях, рецептах и заказах.</p>
+        <ul class="list" th:unless="${#lists.isEmpty(notifications)}">
+            <li th:each="n : ${notifications}" th:classappend="${n.read} ? '' : 'unread'">
+                <div class="row row--between">
+                    <h2 th:text="${n.title}"></h2>
+                    <time class="muted small" th:text="${#temporals.format(n.createdAt, 'dd.MM.yyyy HH:mm')}"></time>
+                </div>
+                <p th:text="${n.message}"></p>
+                <form th:if="${n.link != null or !n.read}" th:action="@{/notifications/{id}/open(id=${n.id})}" method="post">
+                    <button class="btn btn--ghost btn--sm" type="submit" th:text="${n.link != null ? 'Открыть' : 'Прочитано'}"></button>
+                </form>
+            </li>
+        </ul>
+    </section>
+</div>
+</body>
+</html>

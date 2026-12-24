@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Вход', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <section class="card auth">
+        <h1>Вход</h1>
+        <p class="alert alert--danger" role="alert" th:if="${param.error}">Неверный логин или пароль, либо учётная запись заблокирована.</p>
+        <p class="alert alert--success" role="status" th:if="${param.logout}">Вы вышли из системы.</p>
+        <p class="alert alert--warning" role="status" th:if="${param.expired}">Сессия завершена. Войдите снова.</p>
+        <p class="alert alert--success" role="status" th:if="${param.registered}">Аккаунт создан. Теперь войдите.</p>
+        <p class="alert alert--success" role="status" th:if="${param.pending}">Аккаунт врача создан. Войдите и заполните расписание: пациенты увидят вас после проверки администратором.</p>
+        <form class="form" th:action="@{/login}" method="post">
+            <label class="field"><span>Логин</span><input name="username" autocomplete="username" autocapitalize="none" required autofocus></label>
+            <label class="field"><span>Пароль</span><input type="password" name="password" autocomplete="current-password" required></label>
+            <button class="btn" type="submit">Войти</button>
+        </form>
+        <p>Нет аккаунта? <a th:href="@{/register}">Зарегистрируйтесь</a></p>
+    </section>
+</div>
+</body>
+</html>
