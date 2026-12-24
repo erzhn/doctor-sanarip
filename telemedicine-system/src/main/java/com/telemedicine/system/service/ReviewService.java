@@ -1,49 +1,56 @@
 package com.telemedicine.system.service;
 
+import com.telemedicine.system.dto.ReviewForm;
+import com.telemedicine.system.exception.BusinessException;
+import com.telemedicine.system.model.Appointment;
 import com.telemedicine.system.model.Doctor;
 import com.telemedicine.system.model.Review;
-import com.telemedicine.system.repository.DoctorRepository;
 import com.telemedicine.system.repository.ReviewRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
 @Service
+@RequiredArgsConstructor
 public class ReviewService {
 
-    @Autowired
-    private ReviewRepository reviewRepository;
+    private final ReviewRepository reviewRepository;
+    private final AppointmentService appointmentService;
 
-    @Autowired
-    private DoctorRepository doctorRepository;
-
+    /** Отзыв оставляет только пациент после завершённого приёма и только один раз. */
     @Transactional
-    public Review createReview(Review review) {
-        Review savedReview = reviewRepository.save(review);
-        updateDoctorRating(review.getDoctor().getId());
-        return savedReview;
+    public void add(Long patientId, Long appointmentId, ReviewForm form) {
+        Appointment appointment = appointmentService.getForPatient(appointmentId, patientId);
+        if (!appointment.isCompleted()) {
+            throw new BusinessException("Отзыв можно оставить после завершённой консультации");
+        }
+        if (reviewRepository.existsByAppointmentId(appointmentId)) {
+            throw new BusinessException("Вы уже оценили эту консультацию");
+        }
+        Doctor doctor = appointment.getDoctor();
+        Review review = new Review();
+        review.setAppointment(appointment);
+        review.setDoctor(doctor);
+        review.setPatient(appointment.getPatient());
+        review.setRating(form.getRating());
+        review.setComment(form.getComment() == null || form.getComment().isBlank() ? null : form.getComment().trim());
+        reviewRepository.saveAndFlush(review);
+
+        doctor.setRating(BigDecimal.valueOf(reviewRepository.averageRating(doctor.getId())).setScale(1, RoundingMode.HALF_UP));
+        doctor.setTotalReviews((int) reviewRepository.countByDoctorId(doctor.getId()));
     }
 
-    public List<Review> findByDoctorId(Long doctorId) {
+    @Transactional(readOnly = true)
+    public List<Review> findByDoctor(Long doctorId) {
         return reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId);
     }
 
-    private void updateDoctorRating(Long doctorId) {
-        List<Review> reviews = reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId);
-        if (!reviews.isEmpty()) {
-            double avgRating = reviews.stream()
-                    .mapToInt(Review::getRating)
-                    .average()
-                    .orElse(0.0);
-
-            Doctor doctor = doctorRepository.findById(doctorId).orElse(null);
-            if (doctor != null) {
-                doctor.setRating(Math.round(avgRating * 10.0) / 10.0);
-                doctor.setTotalReviews(reviews.size());
-                doctorRepository.save(doctor);
-            }
-        }
+    @Transactional(readOnly = true)
+    public Optional<Review> findByAppointment(Long appointmentId) {
+        return reviewRepository.findByAppointmentId(appointmentId);
     }
 }

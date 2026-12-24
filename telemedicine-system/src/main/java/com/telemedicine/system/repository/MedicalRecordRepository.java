@@ -1,13 +1,15 @@
 package com.telemedicine.system.repository;
 
 import com.telemedicine.system.model.MedicalRecord;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.Optional;
-
 public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Long> {
+
     Optional<MedicalRecord> findByAppointmentId(Long appointmentId);
 
-    // безопасность: пациент может увидеть запись только если appointment.patient.id == patientId
-    Optional<MedicalRecord> findByAppointmentIdAndAppointmentPatientId(Long appointmentId, Long patientId);
+    @EntityGraph(attributePaths = {"appointment.doctor.user", "appointment.doctor.specialty"})
+    List<MedicalRecord> findByAppointmentPatientIdOrderByCreatedAtDesc(Long patientId);
 }

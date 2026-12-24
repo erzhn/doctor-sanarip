@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Записи', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head"><div><h1>Записи на приём</h1><p class="muted" th:text="|Последние ${limit}|"></p></div></div>
+    <section class="card">
+        <p class="empty" th:if="${#lists.isEmpty(appointments)}">Записей пока нет.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(appointments)}">
+            <table>
+                <thead><tr><th>Дата и время</th><th>Пациент</th><th>Врач</th><th>Статус</th></tr></thead>
+                <tbody>
+                <tr th:each="a : ${appointments}">
+                    <td><time th:text="${#temporals.format(a.dateTime, 'dd.MM.yyyy HH:mm')}"></time></td>
+                    <td th:text="${a.patient.fullName}"></td>
+                    <td th:text="|${a.doctor.user.fullName}, ${a.doctor.specialty.name}|"></td>
+                    <td><span th:replace="~{fragments/parts :: status(${a.status})}"></span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+</body>
+</html>

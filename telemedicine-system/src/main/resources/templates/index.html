@@ -1,46 +1,23 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Система онлайн-консультаций</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-</head>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{fragments/layout :: page('Онлайн-консультации с врачами', ~{::#content})}">
 <body>
-<div class="container">
-    <header class="header">
-        <h1>🏥 Система онлайн-консультаций</h1>
-        <p class="subtitle">Учебный проект: пациент ↔ врач ↔ запись</p>
-    </header>
-
-    <div class="welcome-section">
-        <h2>Добро пожаловать!</h2>
-        <p>Записывайтесь к врачам онлайн и управляйте консультациями.</p>
-
-        <div class="features">
-            <div class="feature-card">
-                <h3>👨‍⚕️ Врачи</h3>
-                <p>Профили врачей со специальностью</p>
-            </div>
-            <div class="feature-card">
-                <h3>📅 Записи</h3>
-                <p>Бронирование и статусы консультаций</p>
-            </div>
-            <div class="feature-card">
-                <h3>🔒 Роли</h3>
-                <p>PATIENT / DOCTOR / ADMIN</p>
-            </div>
+<div id="content" th:remove="tag">
+    <section class="hero">
+        <h1>Приём у врача без очереди</h1>
+        <p>Выберите врача и свободное время, поговорите в чате после подтверждения и получите рецепт в личном кабинете.</p>
+        <div class="row" sec:authorize="!isAuthenticated()">
+            <a class="btn" th:href="@{/register}">Зарегистрироваться</a>
+            <a class="btn btn--ghost" th:href="@{/login}">Войти</a>
         </div>
-
-        <div class="action-buttons">
-            <a href="/login" class="btn btn-primary">Войти</a>
-            <a href="/register" class="btn btn-secondary">Регистрация</a>
+        <div class="row" sec:authorize="isAuthenticated()">
+            <a class="btn" th:href="@{/home}">Открыть кабинет</a>
         </div>
+    </section>
+    <div class="grid">
+        <section class="card"><h2>Пациенту</h2><p>Поиск врача по специальности и рейтингу, запись на свободное время, перенос и отмена, рецепты и заказ лекарств.</p></section>
+        <section class="card"><h2>Врачу</h2><p>Своё расписание, подтверждение записей, медицинская запись и рецепты по каждой консультации.</p></section>
+        <section class="card"><h2>Клинике</h2><p>Проверка врачей, управление пользователями, справочники, заказы и статистика.</p></section>
     </div>
-
-    <footer class="footer">
-        <p>&copy; 2025 Telemedicine System. Учебный проект.</p>
-    </footer>
 </div>
 </body>
 </html>

@@ -1,87 +1,41 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Профиль врача</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-</head>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${doctor.user.fullName}, ~{::#content})}">
 <body>
-<div class="container">
-    <nav class="navbar">
-        <h2>Профиль врача</h2>
+<div id="content" th:remove="tag">
+    <div class="page-head">
         <div>
-            <a href="/patient/doctors">← Назад к списку</a> |
-            <a href="/logout">Выход</a>
+            <h1 th:text="${doctor.user.fullName}"></h1>
+            <p class="muted" th:text="${doctor.specialty.name}"></p>
         </div>
-    </nav>
-
-    <div class="doctor-profile-page">
-        <div class="doctor-profile-header">
-            <div class="doctor-avatar">
-                <img th:src="${doctor.avatarUrl}" alt="Фото врача">
-                <span th:if="${doctor.isOnline}" class="online-indicator"></span>
-            </div>
-            <div class="doctor-info">
-                <h2 th:text="${doctor.user.fullName}"></h2>
-                <p class="specialty-large" th:text="${doctor.specialty}"></p>
-
-                <div class="rating-display">
-                    <div class="stars">
-                            <span th:each="i : ${#numbers.sequence(1, 5)}"
-                                  th:class="${i <= doctor.rating ? 'star filled' : 'star'}">★</span>
+        <a class="btn" th:href="@{/patient/book-appointment/{id}(id=${doctor.id})}">Записаться на приём</a>
+    </div>
+    <div class="split">
+        <section class="card">
+            <h2>О враче</h2>
+            <p class="pre" th:if="${!#strings.isEmpty(doctor.bio)}" th:text="${doctor.bio}"></p>
+            <dl class="facts">
+                <dt>Стаж, лет</dt><dd th:text="${doctor.yearsExperience}"></dd>
+                <dt>Приём</dt><dd th:text="${#numbers.formatDecimal(doctor.consultationPrice, 1, 'NONE', 2, 'COMMA') + ' сом'}"></dd>
+                <dt>Языки</dt><dd th:text="${doctor.languages}"></dd>
+                <dt>Рейтинг</dt>
+                <dd th:if="${doctor.totalReviews > 0}"><span th:replace="~{fragments/parts :: stars(${doctor.rating})}"></span> <span th:text="${doctor.rating}"></span></dd>
+                <dd th:if="${doctor.totalReviews == 0}">Пока нет оценок</dd>
+            </dl>
+        </section>
+        <section class="card">
+            <h2>Отзывы</h2>
+            <p class="empty" th:if="${#lists.isEmpty(reviews)}">Отзывов пока нет.</p>
+            <ul class="list" th:unless="${#lists.isEmpty(reviews)}">
+                <li th:each="r : ${reviews}">
+                    <div class="row row--between">
+                        <span th:replace="~{fragments/parts :: stars(${r.rating})}"></span>
+                        <time class="muted small" th:text="${#temporals.format(r.createdAt, 'dd.MM.yyyy')}"></time>
                     </div>
-                    <span class="rating-text">
-                            <strong th:text="${doctor.rating}">0.0</strong>
-                            (<span th:text="${doctor.totalReviews}">0</span> отзывов)
-                        </span>
-                </div>
-
-                <div class="doctor-meta">
-                    <span>💼 Опыт: <strong th:text="${doctor.yearsExperience} + ' лет'">0 лет</strong></span>
-                    <span>💰 Консультация: <strong th:text="${doctor.consultationPrice} + ' ₸'">0 ₸</strong></span>
-                    <span>🗣️ <span th:text="${doctor.languages}">Русский</span></span>
-                </div>
-
-                <div class="action-buttons">
-                    <a th:href="@{/patient/book-appointment/{id}(id=${doctor.user.id})}"
-                       class="btn btn-primary">
-                        📅 Записаться на прием
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="doctor-profile-body">
-            <div class="profile-section">
-                <h3>О враче</h3>
-                <p th:text="${doctor.bio}"></p>
-            </div>
-
-            <div class="profile-section">
-                <h3>Отзывы пациентов (<span th:text="${#lists.size(reviews)}">0</span>)</h3>
-
-                <div th:if="${#lists.isEmpty(reviews)}" class="empty-state">
-                    <p>Пока нет отзывов</p>
-                </div>
-
-                <div th:if="${!#lists.isEmpty(reviews)}" class="reviews-list">
-                    <div th:each="review : ${reviews}" class="review-card">
-                        <div class="review-header">
-                            <div>
-                                <strong th:text="${review.patient.fullName}">Пациент</strong>
-                                <div class="review-stars">
-                                        <span th:each="i : ${#numbers.sequence(1, 5)}"
-                                              th:class="${i <= review.rating ? 'star filled' : 'star'}">★</span>
-                                </div>
-                            </div>
-                            <span class="review-date"
-                                  th:text="${#temporals.format(review.createdAt, 'dd.MM.yyyy')}"></span>
-                        </div>
-                        <p class="review-comment" th:text="${review.comment}"></p>
-                    </div>
-                </div>
-            </div>
-        </div>
+                    <p class="pre" th:if="${r.comment}" th:text="${r.comment}"></p>
+                    <p class="muted small">Пациент после приёма</p>
+                </li>
+            </ul>
+        </section>
     </div>
 </div>
 </body>

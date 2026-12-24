@@ -1,46 +1,21 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Вход</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-</head>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Вход', ~{::#content})}">
 <body>
-<div class="container">
-    <div class="auth-form">
-        <h2>🔐 Вход</h2>
-
-        <div th:if="${param.error}" class="alert alert-danger">
-            Неверное имя пользователя или пароль
-        </div>
-
-        <div th:if="${param.logout}" class="alert alert-success">
-            Вы вышли из системы
-        </div>
-
-        <div th:if="${param.registered}" class="alert alert-success">
-            Регистрация прошла успешно
-        </div>
-
-        <form th:action="@{/login}" method="post">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-
-            <div class="form-group">
-                <label>Имя пользователя</label>
-                <input type="text" name="username" required>
-            </div>
-
-            <div class="form-group">
-                <label>Пароль</label>
-                <input type="password" name="password" required>
-            </div>
-
-            <button class="btn btn-primary" type="submit">Войти</button>
+<div id="content" th:remove="tag">
+    <section class="card auth">
+        <h1>Вход</h1>
+        <p class="alert alert--danger" role="alert" th:if="${param.error}">Неверный логин или пароль, либо учётная запись заблокирована.</p>
+        <p class="alert alert--success" role="status" th:if="${param.logout}">Вы вышли из системы.</p>
+        <p class="alert alert--warning" role="status" th:if="${param.expired}">Сессия завершена. Войдите снова.</p>
+        <p class="alert alert--success" role="status" th:if="${param.registered}">Аккаунт создан. Теперь войдите.</p>
+        <p class="alert alert--success" role="status" th:if="${param.pending}">Аккаунт врача создан. Войдите и заполните расписание: пациенты увидят вас после проверки администратором.</p>
+        <form class="form" th:action="@{/login}" method="post">
+            <label class="field"><span>Логин</span><input name="username" autocomplete="username" autocapitalize="none" required autofocus></label>
+            <label class="field"><span>Пароль</span><input type="password" name="password" autocomplete="current-password" required></label>
+            <button class="btn" type="submit">Войти</button>
         </form>
-
-        <p class="text-center"><a href="/register">Регистрация</a></p>
-        <p class="text-center"><a href="/">← На главную</a></p>
-    </div>
+        <p>Нет аккаунта? <a th:href="@{/register}">Зарегистрируйтесь</a></p>
+    </section>
 </div>
 </body>
 </html>

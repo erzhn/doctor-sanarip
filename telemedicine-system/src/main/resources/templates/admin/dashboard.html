@@ -1,22 +1,28 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Админ — кабинет</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-</head>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Обзор', ~{::#content})}">
 <body>
-<div class="container">
-    <nav class="navbar">
-        <h2>Админ-панель</h2>
-        <div>
-            <a href="/logout">Выход</a>
-        </div>
-    </nav>
-
-    <div class="dashboard">
-        <h3>Админ-панель</h3>
-        <p>Здесь можно будет добавить управление пользователями/врачами/консультациями.</p>
+<div id="content" th:remove="tag">
+    <div class="page-head"><h1>Обзор</h1></div>
+    <div class="stats">
+        <div class="stat"><strong th:text="${stats.patients}"></strong><span>пациентов</span></div>
+        <div class="stat"><strong th:text="${stats.doctors}"></strong><span>врачей</span></div>
+        <div class="stat"><strong th:text="${#aggregates.sum(stats.appointments.values())}"></strong><span>записей на приём</span></div>
+        <div class="stat"><strong th:text="${#aggregates.sum(stats.orders.values())}"></strong><span>заказов лекарств</span></div>
+    </div>
+    <section class="card">
+        <h2>Консультации за полгода, без отменённых</h2>
+        <p class="muted" th:if="${stats.chart.total == 0}">Данных пока нет.</p>
+        <th:block th:if="${stats.chart.total > 0}"><th:block th:replace="~{fragments/parts :: chart(${stats.chart})}"/></th:block>
+    </section>
+    <div class="split">
+        <section class="card">
+            <h2>Записи по статусам</h2>
+            <table><tr th:each="e : ${stats.appointments}"><td><span th:replace="~{fragments/parts :: status(${e.key})}"></span></td><td class="num" th:text="${e.value}"></td></tr></table>
+        </section>
+        <section class="card">
+            <h2>Заказы по статусам</h2>
+            <table><tr th:each="e : ${stats.orders}"><td><span th:replace="~{fragments/parts :: status(${e.key})}"></span></td><td class="num" th:text="${e.value}"></td></tr></table>
+        </section>
     </div>
 </div>
 </body>

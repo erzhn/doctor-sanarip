@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Чат', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head">
+        <div>
+            <h1 th:text="${companion}"></h1>
+            <p class="muted">Приём <time th:text="${#temporals.format(appointment.dateTime, 'dd.MM.yyyy HH:mm')}"></time></p>
+        </div>
+        <a class="btn btn--ghost btn--sm" th:href="@{${backUrl}}">К приёму</a>
+    </div>
+    <section class="card chat" id="chat" th:attr="data-url=@{/chat/{id}/messages(id=${appointment.id})}">
+        <div class="chat__body">
+            <p class="empty" id="chat-empty" hidden>Сообщений пока нет. Напишите первым.</p>
+            <ul class="chat__messages" id="chat-messages" aria-live="polite"></ul>
+        </div>
+        <p class="chat__status" id="chat-status" role="status"></p>
+        <form class="chat__form" id="chat-form">
+            <label class="sr-only" for="chat-input">Сообщение</label>
+            <input id="chat-input" maxlength="2000" autocomplete="off" placeholder="Сообщение">
+            <button class="btn" type="submit">Отправить</button>
+        </form>
+    </section>
+    <script th:src="@{/js/chat.js}" defer></script>
+</div>
+</body>
+</html>

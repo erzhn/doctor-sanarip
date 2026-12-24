@@ -1,236 +1,36 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Запись на консультацию</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-    <style>
-        .calendar {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 10px;
-            margin: 30px 0;
-        }
-
-        .calendar-day {
-            padding: 15px;
-            text-align: center;
-            border: 2px solid #e0e0e0;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: all 0.3s;
-            background: white;
-        }
-
-        .calendar-day:hover:not(.disabled) {
-            border-color: #667eea;
-            transform: scale(1.05);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
-        }
-
-        .calendar-day.selected {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-color: #667eea;
-        }
-
-        .calendar-day.disabled {
-            opacity: 0.3;
-            cursor: not-allowed;
-        }
-
-        .time-slots {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-            gap: 15px;
-            margin: 20px 0;
-        }
-
-        .time-slot {
-            padding: 15px;
-            text-align: center;
-            border: 2px solid #e0e0e0;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: all 0.3s;
-            background: white;
-            font-weight: 600;
-        }
-
-        .time-slot:hover:not(.disabled) {
-            border-color: #667eea;
-            transform: translateY(-3px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
-        }
-
-        .time-slot.selected {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-color: #667eea;
-        }
-
-        .time-slot.disabled {
-            opacity: 0.3;
-            cursor: not-allowed;
-            background: #f5f5f5;
-        }
-    </style>
-</head>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Выбор времени', ~{::#content})}">
 <body>
-<div class="container">
-    <nav class="navbar">
-        <h2>Запись на консультацию</h2>
+<div id="content" th:remove="tag">
+    <div class="page-head">
         <div>
-            <a href="/patient/doctors">← Назад</a> |
-            <a href="/logout">Выход</a>
+            <h1 th:text="${appointment != null ? 'Перенос записи' : 'Запись на приём'}"></h1>
+            <p class="muted" th:text="|${doctor.user.fullName}, ${doctor.specialty.name}|"></p>
         </div>
-    </nav>
-
-    <div class="booking-form">
-        <div class="doctor-info">
-            <h3>Врач: <span th:text="${doctor.user.fullName}"></span></h3>
-            <p>Специальность: <span th:text="${doctor.specialty}"></span></p>
-            <p>Стоимость: <span th:text="${doctor.consultationPrice} + ' ₸'"></span></p>
-            <p th:text="${doctor.bio}"></p>
-        </div>
-
-        <h4>Выберите дату</h4>
-        <div class="calendar" id="calendar"></div>
-
-        <h4 id="time-title" style="display: none;">Выберите время</h4>
-        <div class="time-slots" id="time-slots" style="display: none;"></div>
-
-        <form th:action="@{/patient/book-appointment}" method="post" id="booking-form">
-            <input type="hidden" name="doctorId" th:value="${doctor.user.id}">
-            <input type="hidden" name="dateTime" id="selectedDateTime">
-
-            <div id="selected-info" class="alert alert-info" style="display: none;">
-                <strong>Выбрано:</strong> <span id="selected-text"></span>
-            </div>
-
-            <button type="submit" class="btn btn-primary" id="submit-btn" disabled>
-                Забронировать консультацию
-            </button>
-        </form>
     </div>
+    <p class="alert" th:if="${appointment != null}">Сейчас вы записаны на <strong th:text="${#temporals.format(appointment.dateTime, 'dd.MM.yyyy HH:mm')}"></strong>. После переноса врач подтвердит запись заново.</p>
+    <section class="card">
+        <div class="empty" th:if="${slots.isEmpty()}">
+            <p>У врача пока нет свободного времени.</p>
+            <a class="btn btn--ghost btn--sm" th:href="@{/patient/doctors}">Выбрать другого врача</a>
+        </div>
+        <form class="form" method="post" th:unless="${slots.isEmpty()}"
+              th:action="${appointment != null} ? @{/patient/appointments/{id}/reschedule(id=${appointment.id})} : @{/patient/book-appointment}">
+            <fieldset class="day" th:each="day : ${slots}">
+                <legend th:text="${#temporals.format(day.key, 'EEEE, d MMMM')}"></legend>
+                <div class="slots">
+                    <label class="slot" th:each="slot : ${day.value}">
+                        <input type="radio" name="slotId" th:value="${slot.id}" required>
+                        <span th:text="${#temporals.format(slot.startTime, 'HH:mm')}"></span>
+                    </label>
+                </div>
+            </fieldset>
+            <div class="row row--between sticky-actions">
+                <span>Стоимость приёма: <strong th:text="${#numbers.formatDecimal(doctor.consultationPrice, 1, 'NONE', 2, 'COMMA') + ' сом'}"></strong></span>
+                <button class="btn" type="submit" th:text="${appointment != null ? 'Перенести запись' : 'Записаться'}"></button>
+            </div>
+        </form>
+    </section>
 </div>
-
-<script>
-    let selectedDate = null;
-    let selectedTime = null;
-
-    // Генерация календаря
-    function generateCalendar() {
-        const calendar = document.getElementById('calendar');
-        const today = new Date();
-
-        // Заголовки дней
-        const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-        dayNames.forEach(day => {
-            const header = document.createElement('div');
-            header.className = 'calendar-day-header';
-            header.textContent = day;
-            header.style.fontWeight = 'bold';
-            header.style.color = '#667eea';
-            calendar.appendChild(header);
-        });
-
-        // Генерация 14 дней вперед
-        for (let i = 0; i < 14; i++) {
-            const date = new Date(today);
-            date.setDate(date.getDate() + i);
-
-            const dayDiv = document.createElement('div');
-            dayDiv.className = 'calendar-day';
-            dayDiv.innerHTML = `
-                    <div style="font-size: 12px; color: #999;">${date.toLocaleDateString('ru-RU', { month: 'short' })}</div>
-                    <div style="font-size: 20px; font-weight: bold;">${date.getDate()}</div>
-                    <div style="font-size: 11px; color: #999;">${date.toLocaleDateString('ru-RU', { weekday: 'short' })}</div>
-                `;
-
-            if (i === 0) {
-                dayDiv.classList.add('disabled');
-            } else {
-                dayDiv.onclick = () => selectDate(date, dayDiv);
-            }
-
-            calendar.appendChild(dayDiv);
-        }
-    }
-
-    function selectDate(date, element) {
-        // Убираем выделение с других дней
-        document.querySelectorAll('.calendar-day').forEach(day => {
-            day.classList.remove('selected');
-        });
-
-        element.classList.add('selected');
-        selectedDate = date;
-
-        // Показываем временные слоты
-        showTimeSlots(date);
-    }
-
-    function showTimeSlots(date) {
-        const slotsContainer = document.getElementById('time-slots');
-        const title = document.getElementById('time-title');
-
-        slotsContainer.innerHTML = '';
-        slotsContainer.style.display = 'grid';
-        title.style.display = 'block';
-
-        // Генерируем слоты с 9:00 до 18:00
-        const times = [];
-        for (let hour = 9; hour <= 18; hour++) {
-            times.push(`${hour.toString().padStart(2, '0')}:00`);
-            if (hour < 18) {
-                times.push(`${hour.toString().padStart(2, '0')}:30`);
-            }
-        }
-
-        times.forEach(time => {
-            const slotDiv = document.createElement('div');
-            slotDiv.className = 'time-slot';
-            slotDiv.textContent = time;
-
-            // Случайно делаем некоторые слоты занятыми
-            if (Math.random() > 0.7) {
-                slotDiv.classList.add('disabled');
-                slotDiv.innerHTML = `${time}<br><small>Занято</small>`;
-            } else {
-                slotDiv.onclick = () => selectTime(time, slotDiv);
-            }
-
-            slotsContainer.appendChild(slotDiv);
-        });
-    }
-
-    function selectTime(time, element) {
-        // Убираем выделение с других слотов
-        document.querySelectorAll('.time-slot').forEach(slot => {
-            slot.classList.remove('selected');
-        });
-
-        element.classList.add('selected');
-        selectedTime = time;
-
-        updateSelection();
-    }
-
-    function updateSelection() {
-        if (selectedDate && selectedTime) {
-            const dateStr = selectedDate.toLocaleDateString('ru-RU');
-            const dateTimeStr = `${selectedDate.getFullYear()}-${(selectedDate.getMonth() + 1).toString().padStart(2, '0')}-${selectedDate.getDate().toString().padStart(2, '0')}T${selectedTime}:00`;
-
-            document.getElementById('selectedDateTime').value = dateTimeStr;
-            document.getElementById('selected-text').textContent = `${dateStr} в ${selectedTime}`;
-            document.getElementById('selected-info').style.display = 'block';
-            document.getElementById('submit-btn').disabled = false;
-        }
-    }
-
-    // Инициализация
-    generateCalendar();
-</script>
 </body>
 </html>

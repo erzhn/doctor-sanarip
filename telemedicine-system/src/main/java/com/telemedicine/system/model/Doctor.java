@@ -1,47 +1,49 @@
 package com.telemedicine.system.model;
 
 import jakarta.persistence.*;
-import lombok.*;
+import java.math.BigDecimal;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "doctors")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@Builder   // ← ВАЖНО
 public class Doctor {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @OneToOne
-    @JoinColumn(name = "user_id", referencedColumnName = "id")
+    @OneToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;
 
-    @Column(nullable = false)
-    private String specialty;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "specialty_id", nullable = false)
+    private Specialty specialty;
 
     @Column(columnDefinition = "TEXT")
     private String bio;
 
-    private Double rating = 0.0;
+    @Column(name = "years_experience", nullable = false)
+    private int yearsExperience;
 
-    @Column(name = "total_reviews")
-    private Integer totalReviews = 0;
+    @Column(name = "consultation_price", nullable = false, precision = 10, scale = 2)
+    private BigDecimal consultationPrice = BigDecimal.ZERO;
 
-    @Column(name = "years_experience")
-    private Integer yearsExperience = 0;
-
-    @Column(name = "consultation_price")
-    private Double consultationPrice = 0.0;
-
-    @Column(name = "avatar_url")
-    private String avatarUrl = "/images/default-doctor.png";
-
-    @Column(name = "is_online")
-    private Boolean isOnline = false;
-
-    @Column(name = "languages")
+    @Column(nullable = false, length = 120)
     private String languages = "Русский";
+
+    @Column(nullable = false, precision = 2, scale = 1)
+    private BigDecimal rating = BigDecimal.ZERO;
+
+    @Column(name = "total_reviews", nullable = false)
+    private int totalReviews;
+
+    /** Пациенты видят врача только после проверки администратором. */
+    @Column(nullable = false)
+    private boolean approved;
 }

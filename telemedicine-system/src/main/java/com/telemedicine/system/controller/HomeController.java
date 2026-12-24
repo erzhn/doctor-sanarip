@@ -1,7 +1,7 @@
 package com.telemedicine.system.controller;
 
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import com.telemedicine.system.security.UserPrincipal;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
@@ -13,19 +13,20 @@ public class HomeController {
         return "index";
     }
 
+    /** После входа: кабинет по роли. */
     @GetMapping("/home")
-    public String home(Authentication authentication) {
-        if (authentication == null) return "redirect:/";
+    public String home(@AuthenticationPrincipal UserPrincipal user) {
+        return "redirect:" + dashboardOf(user);
+    }
 
-        if (authentication.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_PATIENT"))) {
-            return "redirect:/patient/dashboard";
+    public static String dashboardOf(UserPrincipal user) {
+        if (user == null) {
+            return "/login";
         }
-        if (authentication.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_DOCTOR"))) {
-            return "redirect:/doctor/dashboard";
-        }
-        if (authentication.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_ADMIN"))) {
-            return "redirect:/admin/dashboard";
-        }
-        return "redirect:/";
+        return switch (user.getRole()) {
+            case PATIENT -> "/patient/dashboard";
+            case DOCTOR -> "/doctor/dashboard";
+            case ADMIN -> "/admin/dashboard";
+        };
     }
 }

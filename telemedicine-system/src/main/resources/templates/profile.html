@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Профиль', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head"><h1>Профиль</h1></div>
+    <div class="split">
+        <section class="card">
+            <h2>Личные данные</h2>
+            <form class="form" th:action="@{/profile}" th:object="${profileForm}" method="post">
+            <label class="field"><span>ФИО</span>
+                <input type="text" th:field="*{fullName}" autocomplete="name" required maxlength="160">
+                <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></span></label><label class="field"><span>Телефон</span>
+                <input type="tel" th:field="*{phone}" autocomplete="tel" maxlength="30">
+                <span class="field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></span></label><label class="field"><span>Почта</span>
+                <input type="email" th:field="*{email}" autocomplete="email" maxlength="120">
+                <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span></label>
+                <div><button class="btn" type="submit">Сохранить</button></div>
+            </form>
+        </section>
+        <section class="card" th:if="${doctorForm != null}">
+            <h2>Данные врача</h2>
+            <form class="form" th:action="@{/profile/doctor}" th:object="${doctorForm}" method="post">
+                <label class="field"><span>Специальность</span>
+                    <select th:field="*{specialtyId}" required><option th:each="s : ${specialties}" th:value="${s.id}" th:text="${s.name}"></option></select>
+                    <span class="field-error" th:if="${#fields.hasErrors('specialtyId')}" th:errors="*{specialtyId}"></span></label>
+                <div class="fields">
+                <label class="field"><span>Стаж, лет</span>
+                <input type="number" th:field="*{yearsExperience}" min="0" max="70" required>
+                <span class="field-error" th:if="${#fields.hasErrors('yearsExperience')}" th:errors="*{yearsExperience}"></span></label><label class="field"><span>Стоимость приёма, сом</span>
+                <input type="number" th:field="*{consultationPrice}" min="0" step="0.01" required>
+                <span class="field-error" th:if="${#fields.hasErrors('consultationPrice')}" th:errors="*{consultationPrice}"></span></label>
+                </div>
+                <label class="field"><span>Языки приёма</span>
+                <input type="text" th:field="*{languages}" required maxlength="120">
+                <span class="field-error" th:if="${#fields.hasErrors('languages')}" th:errors="*{languages}"></span></label>
+                <label class="field"><span>О себе</span><textarea th:field="*{bio}" maxlength="2000"></textarea><span class="field-error" th:if="${#fields.hasErrors('bio')}" th:errors="*{bio}"></span></label>
+                <div><button class="btn" type="submit">Сохранить</button></div>
+            </form>
+        </section>
+        <section class="card">
+            <h2>Смена пароля</h2>
+            <form class="form" th:action="@{/profile/password}" method="post">
+                <label class="field"><span>Текущий пароль</span><input type="password" name="currentPassword" autocomplete="current-password" required></label>
+                <label class="field"><span>Новый пароль</span><input type="password" name="newPassword" autocomplete="new-password" required minlength="8"><small>Не короче 8 символов</small></label>
+                <div><button class="btn" type="submit">Сменить пароль</button></div>
+            </form>
+        </section>
+    </div>
+</div>
+</body>
+</html>

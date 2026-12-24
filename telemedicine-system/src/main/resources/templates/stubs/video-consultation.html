@@ -1,29 +1,12 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Видеоконсультация</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-</head>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Видеоконсультация', ~{::#content})}">
 <body>
-<div class="container">
-    <nav class="navbar">
-        <h2>Видеоконсультация</h2>
-        <div><a href="javascript:history.back()">← Назад</a></div>
-    </nav>
-
-    <div class="stub-page">
-        <div class="stub-icon">📹</div>
-        <h2>Функция видеоконсультации</h2>
-        <p class="stub-message">Данная функция находится в разработке.</p>
-        <ul class="stub-features">
-            <li>Видеосвязь в реальном времени</li>
-            <li>Чат с врачом</li>
-            <li>Запись консультации</li>
-            <li>Демонстрация экрана</li>
-        </ul>
-        <a href="javascript:history.back()" class="btn btn-primary">Вернуться назад</a>
-    </div>
+<div id="content" th:remove="tag">
+    <section class="card auth">
+        <h1>Видеоконсультация</h1>
+        <p>Видеосвязь ещё в разработке. Пока общайтесь с собеседником в чате: он открыт у каждой подтверждённой записи.</p>
+        <a class="btn" th:href="@{/home}">К моим приёмам</a>
+    </section>
 </div>
 </body>
 </html>

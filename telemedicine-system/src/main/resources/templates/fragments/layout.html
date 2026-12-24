@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:fragment="page(title, content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <title th:text="${title} + ' · Doctor Sanarip'">Doctor Sanarip</title>
+    <link rel="icon" th:href="@{/favicon.svg}" type="image/svg+xml">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script th:src="@{/js/theme.js}"></script>
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar__inner">
+        <a class="brand" th:href="@{/}"><img th:src="@{/favicon.svg}" alt="" width="30" height="30">Doctor Sanarip</a>
+
+        <nav class="menu" aria-label="Разделы">
+            <th:block sec:authorize="hasRole('PATIENT')">
+                <a th:href="@{/patient/dashboard}">Мои приёмы</a>
+                <a th:href="@{/patient/doctors}">Врачи</a>
+                <a th:href="@{/patient/prescriptions}">Мои рецепты</a>
+                <a th:href="@{/patient/pharmacy}">Аптека</a>
+                <a th:href="@{/patient/orders}">Заказы</a>
+            </th:block>
+            <th:block sec:authorize="hasRole('DOCTOR')">
+                <a th:href="@{/doctor/dashboard}">Мои приёмы</a>
+                <a th:href="@{/doctor/slots}">Расписание</a>
+            </th:block>
+            <th:block sec:authorize="hasRole('ADMIN')">
+                <a th:href="@{/admin/dashboard}">Обзор</a>
+                <a th:href="@{/admin/users}">Пользователи</a>
+                <a th:href="@{/admin/appointments}">Записи</a>
+                <a th:href="@{/admin/orders}">Заказы</a>
+                <a th:href="@{/admin/directories}">Справочники</a>
+            </th:block>
+        </nav>
+
+        <div class="user-menu">
+            <button type="button" data-theme-toggle aria-label="Сменить тему">◐</button>
+            <th:block sec:authorize="isAuthenticated()">
+                <a th:href="@{/notifications}">Уведомления<span class="count" th:if="${unreadCount != null and unreadCount > 0}" th:text="${unreadCount}"></span></a>
+                <a th:href="@{/profile}" th:text="${currentUser != null ? currentUser.fullName : 'Профиль'}">Профиль</a>
+                <form th:action="@{/logout}" method="post"><button type="submit">Выйти</button></form>
+            </th:block>
+            <th:block sec:authorize="!isAuthenticated()">
+                <a th:href="@{/login}">Войти</a>
+                <a th:href="@{/register}">Регистрация</a>
+            </th:block>
+        </div>
+    </div>
+</header>
+
+<main>
+    <p class="alert alert--success" role="status" th:if="${flashMessage}" th:text="${flashMessage}"></p>
+    <p class="alert alert--danger" role="alert" th:if="${flashError}" th:text="${flashError}"></p>
+    <th:block th:replace="${content}"/>
+</main>
+
+<footer class="footer">Doctor Sanarip. Учебный проект: не для настоящих медицинских данных.</footer>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

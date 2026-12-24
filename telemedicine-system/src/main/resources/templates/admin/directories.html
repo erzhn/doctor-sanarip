@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Справочники', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head"><h1>Справочники</h1></div>
+    <section class="card">
+        <h2>Лекарства</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Название</th><th>Отпуск</th><th>Цена, сом</th><th>Продажа</th></tr></thead>
+                <tbody>
+                <tr th:each="m : ${medicines}">
+                    <td><span th:text="${m.name}"></span><br><span class="muted small" th:text="${m.description}"></span></td>
+                    <td th:text="${m.prescriptionRequired ? 'По рецепту' : 'Без рецепта'}"></td>
+                    <td>
+                        <form th:action="@{/admin/medicines/{id}/price(id=${m.id})}" method="post">
+                            <input class="input-sm" type="number" name="price" min="0" step="0.01" th:value="${m.price}" required th:attr="aria-label=|Цена: ${m.name}|">
+                            <button class="btn btn--sm btn--ghost" type="submit">Сохранить</button>
+                        </form>
+                    </td>
+                    <td>
+                        <form th:action="@{/admin/medicines/{id}/active(id=${m.id})}" method="post">
+                            <input type="hidden" name="value" th:value="${!m.active}">
+                            <button class="btn btn--sm btn--ghost" type="submit" th:text="${m.active ? 'Снять с продажи' : 'Вернуть в продажу'}"></button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <div class="split">
+        <section class="card">
+            <h2>Новое лекарство</h2>
+            <form class="form" th:action="@{/admin/medicines}" method="post">
+                <label class="field"><span>Название и дозировка</span><input name="name" maxlength="150" required></label>
+                <label class="field"><span>Описание</span><input name="description" maxlength="500" placeholder="Таблетки, 20 шт."></label>
+                <label class="field"><span>Цена, сом</span><input type="number" name="price" min="0" step="0.01" required></label>
+                <label class="check"><input type="checkbox" name="prescriptionRequired" value="true">Только по рецепту</label>
+                <div><button class="btn" type="submit">Добавить лекарство</button></div>
+            </form>
+        </section>
+        <section class="card">
+            <h2>Специальности</h2>
+            <ul class="list">
+                <li th:each="s : ${specialties}"><div class="row row--between"><span th:text="${s.name}"></span>
+                    <form th:action="@{/admin/specialties/{id}/delete(id=${s.id})}" method="post" data-confirm="Удалить специальность?"><button class="btn btn--sm btn--danger" type="submit">Удалить</button></form></div></li>
+            </ul>
+            <form class="form form--row" th:action="@{/admin/specialties}" method="post">
+                <label class="field"><span>Новая специальность</span><input name="name" maxlength="100" required></label>
+                <button class="btn" type="submit">Добавить</button>
+            </form>
+        </section>
+    </div>
+</div>
+</body>
+</html>

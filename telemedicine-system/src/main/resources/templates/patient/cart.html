@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Корзина', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head"><h1>Корзина</h1><a th:href="@{/patient/pharmacy}">Вернуться в аптеку</a></div>
+    <section class="card">
+        <p class="empty" th:if="${#lists.isEmpty(lines)}">Корзина пуста.</p>
+        <th:block th:unless="${#lists.isEmpty(lines)}">
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Лекарство</th><th>Количество</th><th class="num">Сумма</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="line : ${lines}">
+                        <td th:text="${line.medicine.name}"></td>
+                        <td>
+                            <form th:action="@{/patient/cart/update}" method="post">
+                                <input type="hidden" name="medicineId" th:value="${line.medicine.id}">
+                                <input class="input-sm" type="number" name="quantity" min="1" th:max="${maxQuantity}" th:value="${line.quantity}" required th:attr="aria-label=|Количество: ${line.medicine.name}|">
+                                <button class="btn btn--sm btn--ghost" type="submit">Обновить</button>
+                            </form>
+                        </td>
+                        <td class="num" th:text="${#numbers.formatDecimal(line.sum, 1, 'NONE', 2, 'COMMA') + ' сом'}"></td>
+                        <td>
+                            <form th:action="@{/patient/cart/update}" method="post">
+                                <input type="hidden" name="medicineId" th:value="${line.medicine.id}">
+                                <input type="hidden" name="quantity" value="0">
+                                <button class="btn btn--sm btn--danger" type="submit">Убрать</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="row row--between">
+                <span>Итого: <strong th:text="${#numbers.formatDecimal(total, 1, 'NONE', 2, 'COMMA') + ' сом'}"></strong></span>
+                <form th:action="@{/patient/orders}" method="post"><button class="btn" type="submit">Оформить заказ</button></form>
+            </div>
+        </th:block>
+    </section>
+</div>
+</body>
+</html>

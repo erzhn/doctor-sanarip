@@ -1,234 +1,142 @@
 package com.telemedicine.system.controller;
 
-import com.telemedicine.system.model.*;
-import com.telemedicine.system.service.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.Authentication;
+import com.telemedicine.system.dto.MonthlyChart;
+import com.telemedicine.system.dto.ReviewForm;
+import com.telemedicine.system.model.Appointment;
+import com.telemedicine.system.model.AppointmentStatus;
+import com.telemedicine.system.security.UserPrincipal;
+import com.telemedicine.system.service.AppointmentService;
+import com.telemedicine.system.service.DirectoryService;
+import com.telemedicine.system.service.DoctorService;
+import com.telemedicine.system.service.MedicalRecordService;
+import com.telemedicine.system.service.ReviewService;
+import com.telemedicine.system.service.SlotService;
+import jakarta.validation.Valid;
+import java.math.BigDecimal;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
-
-import java.time.LocalDateTime;
-import java.util.List;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/patient")
+@RequiredArgsConstructor
 public class PatientController {
 
-    @Autowired
-    private DoctorService doctorService;
-
-    @Autowired
-    private AppointmentService appointmentService;
-
-    @Autowired
-    private UserService userService;
-
-    @Autowired
-    private ReviewService reviewService;
-
-    @Autowired
-    private ChatService chatService;
-
-    @Autowired
-    private NotificationService notificationService;
+    private final DoctorService doctorService;
+    private final SlotService slotService;
+    private final AppointmentService appointmentService;
+    private final MedicalRecordService medicalRecordService;
+    private final ReviewService reviewService;
+    private final DirectoryService directoryService;
 
     @GetMapping("/dashboard")
-    public String dashboard(Authentication authentication, Model model) {
-        String username = authentication.getName();
-        User patient = userService.findByUsername(username).orElseThrow();
-
-        List<Appointment> appointments = appointmentService.findByPatientId(patient.getId());
-        Long unreadNotifications = notificationService.getUnreadCount(patient.getId());
-
+    public String dashboard(@AuthenticationPrincipal UserPrincipal user, Model model) {
+        List<Appointment> appointments = appointmentService.findForPatient(user.getId());
         model.addAttribute("appointments", appointments);
-        model.addAttribute("patientName", patient.getFullName());
-        model.addAttribute("unreadCount", unreadNotifications);
-        model.addAttribute("totalAppointments", appointments.size());
-        model.addAttribute("completedAppointments", appointments.stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.COMPLETED)
-                .count());
-
+        model.addAttribute("waiting", appointments.stream().filter(a -> a.getStatus() == AppointmentStatus.PENDING).count());
+        model.addAttribute("completed", appointments.stream().filter(Appointment::isCompleted).count());
+        model.addAttribute("chart", MonthlyChart.of(appointments.stream()
+                .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED).map(Appointment::getDateTime).toList()));
         return "patient/dashboard";
     }
 
+    // ---------- Врачи ----------
+
     @GetMapping("/doctors")
-    public String listDoctors(
-            @RequestParam(required = false) String specialty,
-            @RequestParam(required = false) Double minRating,
-            @RequestParam(required = false) String sortBy,
-            Model model) {
-
-        List<Doctor> doctors;
-        if (specialty != null && !specialty.isEmpty()) {
-            doctors = doctorService.searchBySpecialty(specialty);
-        } else {
-            doctors = doctorService.findAll();
-        }
-
-        if (minRating != null) {
-            doctors = doctors.stream()
-                    .filter(d -> d.getRating() != null && d.getRating() >= minRating)
-                    .toList();
-        }
-
-        if ("rating".equals(sortBy)) {
-            doctors = doctors.stream()
-                    .sorted((d1, d2) -> {
-                        Double r1 = d1.getRating() == null ? 0.0 : d1.getRating();
-                        Double r2 = d2.getRating() == null ? 0.0 : d2.getRating();
-                        return r2.compareTo(r1);
-                    })
-                    .toList();
-        } else if ("price".equals(sortBy)) {
-            doctors = doctors.stream()
-                    .sorted((d1, d2) -> {
-                        Double p1 = d1.getConsultationPrice() == null ? 0.0 : d1.getConsultationPrice();
-                        Double p2 = d2.getConsultationPrice() == null ? 0.0 : d2.getConsultationPrice();
-                        return p1.compareTo(p2);
-                    })
-                    .toList();
-        }
-
-        model.addAttribute("doctors", doctors);
-        model.addAttribute("searchSpecialty", specialty);
+    public String doctors(@RequestParam(required = false) String q,
+                          @RequestParam(required = false) Long specialtyId,
+                          @RequestParam(required = false) BigDecimal minRating,
+                          @RequestParam(required = false) String sort,
+                          Model model) {
+        model.addAttribute("doctors", doctorService.search(q, specialtyId, minRating, sort));
+        model.addAttribute("specialties", directoryService.findSpecialties());
+        model.addAttribute("q", q);
+        model.addAttribute("specialtyId", specialtyId);
         model.addAttribute("minRating", minRating);
-        model.addAttribute("sortBy", sortBy);
-
+        model.addAttribute("sort", sort);
         return "patient/doctors";
     }
 
     @GetMapping("/doctor/{id}")
-    public String doctorProfile(@PathVariable Long id, Model model) {
-        Doctor doctor = doctorService.findById(id).orElseThrow();
-        List<Review> reviews = reviewService.findByDoctorId(id);
-
-        model.addAttribute("doctor", doctor);
-        model.addAttribute("reviews", reviews);
-
+    public String doctor(@PathVariable Long id, Model model) {
+        model.addAttribute("doctor", doctorService.getAvailable(id));
+        model.addAttribute("reviews", reviewService.findByDoctor(id));
         return "patient/doctor-profile";
     }
 
+    // ---------- Запись ----------
+
     @GetMapping("/book-appointment/{doctorId}")
-    public String bookAppointmentForm(@PathVariable Long doctorId, Model model) {
-        Doctor doctor = doctorService.findById(doctorId).orElseThrow();
-        model.addAttribute("doctor", doctor);
+    public String bookingPage(@PathVariable Long doctorId, Model model) {
+        model.addAttribute("doctor", doctorService.getAvailable(doctorId));
+        model.addAttribute("slots", slotService.findFreeByDate(doctorId));
         return "patient/book-appointment";
     }
 
     @PostMapping("/book-appointment")
-    public String bookAppointment(
-            @RequestParam Long doctorId,
-            @RequestParam String dateTime,
-            Authentication authentication) {
+    public String book(@AuthenticationPrincipal UserPrincipal user, @RequestParam Long slotId, RedirectAttributes flash) {
+        appointmentService.book(user.getId(), slotId);
+        flash.addFlashAttribute("flashMessage", "Вы записаны. Врач должен подтвердить запись.");
+        return "redirect:/patient/dashboard";
+    }
 
-        User patient = userService.findByUsername(authentication.getName()).orElseThrow();
-        Doctor doctor = doctorService.findById(doctorId).orElseThrow();
+    @GetMapping("/appointments/{id}/reschedule")
+    public String reschedulePage(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id, Model model) {
+        Appointment appointment = appointmentService.getForPatient(id, user.getId());
+        model.addAttribute("appointment", appointment);
+        model.addAttribute("doctor", appointment.getDoctor());
+        model.addAttribute("slots", slotService.findFreeByDate(appointment.getDoctor().getId()));
+        return "patient/book-appointment";
+    }
 
-        Appointment appointment = new Appointment();
-        appointment.setPatient(patient);
-        appointment.setDoctor(doctor);
-        appointment.setDateTime(LocalDateTime.parse(dateTime));
-        appointment.setStatus(AppointmentStatus.PENDING);
-
-        appointmentService.createAppointment(appointment);
-
-        notificationService.createNotification(
-                doctor.getUser(),
-                "Новая запись",
-                "У вас новая запись от пациента " + patient.getFullName(),
-                "INFO"
-        );
-
-        return "redirect:/patient/dashboard?booked";
+    @PostMapping("/appointments/{id}/reschedule")
+    public String reschedule(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id,
+                             @RequestParam Long slotId, RedirectAttributes flash) {
+        appointmentService.reschedule(user.getId(), id, slotId);
+        flash.addFlashAttribute("flashMessage", "Запись перенесена. Врач должен подтвердить новое время.");
+        return "redirect:/patient/dashboard";
     }
 
     @PostMapping("/cancel-appointment/{id}")
-    public String cancelAppointment(@PathVariable Long id) {
-        appointmentService.updateStatus(id, AppointmentStatus.CANCELLED);
-        return "redirect:/patient/dashboard?cancelled";
+    public String cancel(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id, RedirectAttributes flash) {
+        appointmentService.cancelByPatient(user.getId(), id);
+        flash.addFlashAttribute("flashMessage", "Запись отменена");
+        return "redirect:/patient/dashboard";
     }
 
-    @GetMapping("/chat/{appointmentId}")
-    public String chat(@PathVariable Long appointmentId, Authentication authentication, Model model) {
-        Appointment appointment = appointmentService.findById(appointmentId).orElseThrow();
-        List<ChatMessage> messages = chatService.getMessages(appointmentId);
+    // ---------- История ----------
 
-        User currentUser = userService.findByUsername(authentication.getName()).orElseThrow();
-
-        model.addAttribute("appointment", appointment);
-        model.addAttribute("messages", messages);
-        model.addAttribute("currentUserId", currentUser.getId());
-
-        return "patient/chat";
+    @GetMapping("/appointments/{id}")
+    public String appointment(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id, Model model) {
+        model.addAttribute("appointment", appointmentService.getForPatient(id, user.getId()));
+        model.addAttribute("record", medicalRecordService.findRecord(id, user.getId()).orElse(null));
+        model.addAttribute("prescriptions", medicalRecordService.findPrescriptions(id, user.getId()));
+        model.addAttribute("review", reviewService.findByAppointment(id).orElse(null));
+        return "patient/appointment";
     }
 
-    @PostMapping("/chat/send")
-    @ResponseBody
-    public String sendMessage(
-            @RequestParam Long appointmentId,
-            @RequestParam String message,
-            Authentication authentication) {
-
-        User sender = userService.findByUsername(authentication.getName()).orElseThrow();
-        Appointment appointment = appointmentService.findById(appointmentId).orElseThrow();
-
-        ChatMessage chatMessage = new ChatMessage();
-        chatMessage.setAppointment(appointment);
-        chatMessage.setSender(sender);
-        chatMessage.setMessage(message);
-
-        chatService.sendMessage(chatMessage);
-
-        User receiver = appointment.getDoctor().getUser().getId().equals(sender.getId())
-                ? appointment.getPatient()
-                : appointment.getDoctor().getUser();
-
-        notificationService.createNotification(
-                receiver,
-                "Новое сообщение",
-                "У вас новое сообщение от " + sender.getFullName(),
-                "INFO"
-        );
-
-        return "OK";
+    @PostMapping("/appointments/{id}/review")
+    public String review(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id,
+                         @Valid ReviewForm form, BindingResult errors, RedirectAttributes flash) {
+        FormErrors.throwFirst(errors);
+        reviewService.add(user.getId(), id, form);
+        flash.addFlashAttribute("flashMessage", "Спасибо за отзыв");
+        return "redirect:/patient/appointments/" + id;
     }
 
-    @PostMapping("/review/add")
-    public String addReview(
-            @RequestParam Long doctorId,
-            @RequestParam Long appointmentId,
-            @RequestParam Integer rating,
-            @RequestParam String comment,
-            Authentication authentication) {
-
-        User patient = userService.findByUsername(authentication.getName()).orElseThrow();
-        Doctor doctor = doctorService.findById(doctorId).orElseThrow();
-
-        Review review = new Review();
-        review.setDoctor(doctor);
-        review.setPatient(patient);
-        review.setRating(rating);
-        review.setComment(comment);
-
-        reviewService.createReview(review);
-
-        return "redirect:/patient/doctor/" + doctorId + "?reviewed";
-    }
-
-    @GetMapping("/notifications")
-    public String notifications(Authentication authentication, Model model) {
-        User user = userService.findByUsername(authentication.getName()).orElseThrow();
-        List<Notification> notifications = notificationService.getUserNotifications(user.getId());
-
-        model.addAttribute("notifications", notifications);
-        return "patient/notifications";
-    }
-
-    @PostMapping("/notifications/mark-read/{id}")
-    @ResponseBody
-    public String markNotificationAsRead(@PathVariable Long id) {
-        notificationService.markAsRead(id);
-        return "OK";
+    @GetMapping("/prescriptions")
+    public String prescriptions(@AuthenticationPrincipal UserPrincipal user, Model model) {
+        model.addAttribute("prescriptions", medicalRecordService.findPrescriptionsOfPatient(user.getId()));
+        model.addAttribute("diagnoses", medicalRecordService.findDiagnoses(user.getId()));
+        return "patient/prescriptions";
     }
 }

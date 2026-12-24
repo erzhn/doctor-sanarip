@@ -1,260 +1,43 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Личный кабинет пациента</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-</head>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Мои приёмы', ~{::#content})}">
 <body>
-<!-- Переключатель темы -->
-<div class="theme-toggle" onclick="toggleTheme()">
-    <span id="theme-icon">🌙</span>
-</div>
-
-<div class="container">
-    <nav class="navbar">
-        <h2>Личный кабинет пациента</h2>
-        <div class="nav-actions">
-            <div class="notification-bell" onclick="toggleNotifications()">
-                🔔
-                <span th:if="${unreadCount > 0}" class="notification-badge" th:text="${unreadCount}"></span>
-            </div>
-            <span th:text="${patientName}"></span> |
-            <a href="/logout">Выход</a>
-        </div>
-    </nav>
-
-    <!-- Панель уведомлений -->
-    <div id="notifications-panel" class="notifications-panel" style="display: none;">
-        <div class="notifications-header">
-            <h3>Уведомления</h3>
-            <button onclick="toggleNotifications()">✕</button>
-        </div>
-        <div class="notifications-list">
-            <p class="empty-notifications">Загрузка...</p>
-        </div>
+<div id="content" th:remove="tag">
+    <div class="page-head">
+        <h1>Мои приёмы</h1>
+        <a class="btn" th:href="@{/patient/doctors}">Записаться на приём</a>
     </div>
-
-    <div class="dashboard">
-        <h3>Добро пожаловать, <span th:text="${patientName}"></span>! 👋</h3>
-
-        <!-- Алерты -->
-        <div th:if="${param.booked}" class="alert alert-success animate-in">
-            Консультация успешно забронирована!
+    <div class="stats">
+        <div class="stat"><strong th:text="${#lists.size(appointments)}"></strong><span>всего записей</span></div>
+        <div class="stat"><strong th:text="${waiting}"></strong><span>ждут подтверждения</span></div>
+        <div class="stat"><strong th:text="${completed}"></strong><span>завершено</span></div>
+    </div>
+    <section class="card">
+        <div class="empty" th:if="${#lists.isEmpty(appointments)}">
+            <p>Записей пока нет. Выберите врача и удобное время.</p>
         </div>
-        <div th:if="${param.cancelled}" class="alert alert-info animate-in">
-            Консультация отменена
-        </div>
-
-        <!-- Статистика -->
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-icon">📅</div>
-                <div class="stat-content">
-                    <h4 th:text="${totalAppointments}">0</h4>
-                    <p>Всего консультаций</p>
-                </div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">✅</div>
-                <div class="stat-content">
-                    <h4 th:text="${completedAppointments}">0</h4>
-                    <p>Завершенных</p>
-                </div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">⏰</div>
-                <div class="stat-content">
-                    <h4 id="pending-count">0</h4>
-                    <p>Ожидают</p>
-                </div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">🔔</div>
-                <div class="stat-content">
-                    <h4 th:text="${unreadCount}">0</h4>
-                    <p>Уведомлений</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- График активности -->
-        <div class="chart-container">
-            <h4>Статистика консультаций</h4>
-            <canvas id="appointmentsChart"></canvas>
-        </div>
-
-        <!-- Быстрые действия -->
-        <div class="action-buttons">
-            <a href="/patient/doctors" class="btn btn-primary">
-                🔍 Найти врача
-            </a>
-            <a href="/video-consultation" class="btn btn-secondary">
-                📹 Видеоконсультация
-            </a>
-            <a href="/patient/notifications" class="btn btn-success">
-                🔔 Все уведомления
-            </a>
-        </div>
-
-        <h4>Мои консультации</h4>
-
-        <div th:if="${#lists.isEmpty(appointments)}" class="empty-state">
-            <div class="empty-icon">📋</div>
-            <p>У вас пока нет запланированных консультаций</p>
-            <a href="/patient/doctors" class="btn btn-primary">Найти врача</a>
-        </div>
-
-        <div th:if="${!#lists.isEmpty(appointments)}" class="appointments-list">
-            <table class="table">
-                <thead>
-                <tr>
-                    <th>Врач</th>
-                    <th>Специальность</th>
-                    <th>Дата и время</th>
-                    <th>Статус</th>
-                    <th>Действия</th>
-                </tr>
-                </thead>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(appointments)}">
+            <table>
+                <thead><tr><th>Дата и время</th><th>Врач</th><th>Статус</th><th>Действия</th></tr></thead>
                 <tbody>
-                <tr th:each="appointment : ${appointments}" class="table-row-animated">
-                    <!-- Имя врача лежит в appointment.doctor.user.fullName -->
-                    <td th:text="${appointment.doctor != null and appointment.doctor.user != null ? appointment.doctor.user.fullName : '—'}"></td>
-
-                    <!-- Специальность лежит в appointment.doctor.specialty -->
+                <tr th:each="a : ${appointments}">
+                    <td><time th:text="${#temporals.format(a.dateTime, 'dd.MM.yyyy HH:mm')}"></time></td>
+                    <td><span th:text="${a.doctor.user.fullName}"></span><br><span class="muted small" th:text="${a.doctor.specialty.name}"></span></td>
+                    <td><span th:replace="~{fragments/parts :: status(${a.status})}"></span></td>
                     <td>
-                        <span class="specialty-badge"
-                              th:text="${appointment.doctor != null ? appointment.doctor.specialty : '—'}">
-                            Врач
-                        </span>
-                    </td>
-
-                    <td th:text="${#temporals.format(appointment.dateTime, 'dd.MM.yyyy HH:mm')}"></td>
-
-                    <td>
-                        <span class="badge"
-                              th:classappend="${appointment.status == 'CONFIRMED' ? 'badge-success' :
-                                              (appointment.status == 'PENDING' ? 'badge-warning' :
-                                              (appointment.status == 'COMPLETED' ? 'badge-info' : 'badge-danger'))}"
-                              th:text="${appointment.status}"></span>
-                    </td>
-
-                    <td>
-                        <div class="action-buttons-inline">
-                            <a th:if="${appointment.status == 'CONFIRMED' || appointment.status == 'COMPLETED'}"
-                               th:href="@{/patient/chat/{id}(id=${appointment.id})}"
-                               class="btn btn-sm btn-success">
-                                💬 Чат
-                            </a>
-                            <form th:if="${appointment.status == 'PENDING' || appointment.status == 'CONFIRMED'}"
-                                  th:action="@{/patient/cancel-appointment/{id}(id=${appointment.id})}"
-                                  method="post" style="display: inline;">
-                                <button type="submit" class="btn btn-sm btn-danger">Отменить</button>
-                            </form>
+                        <div class="row">
+                            <a class="btn btn--sm btn--ghost" th:href="@{/patient/appointments/{id}(id=${a.id})}">Подробнее</a>
+                            <a class="btn btn--sm btn--ghost" th:if="${a.chatAvailable}" th:href="@{/chat/{id}(id=${a.id})}">Чат</a>
                         </div>
                     </td>
                 </tr>
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
+    <section class="card" th:if="${chart.total > 0}">
+        <h2>Консультации за полгода</h2>
+        <th:block th:replace="~{fragments/parts :: chart(${chart})}"/>
+    </section>
 </div>
-
-<script>
-    // Темная тема
-    function toggleTheme() {
-        document.body.classList.toggle('dark-theme');
-        const icon = document.getElementById('theme-icon');
-        icon.textContent = document.body.classList.contains('dark-theme') ? '☀️' : '🌙';
-        localStorage.setItem('theme', document.body.classList.contains('dark-theme') ? 'dark' : 'light');
-    }
-
-    // Загрузка сохраненной темы
-    window.addEventListener('DOMContentLoaded', () => {
-        const savedTheme = localStorage.getItem('theme');
-        if (savedTheme === 'dark') {
-            document.body.classList.add('dark-theme');
-            document.getElementById('theme-icon').textContent = '☀️';
-        }
-    });
-
-    // Уведомления
-    function toggleNotifications() {
-        const panel = document.getElementById('notifications-panel');
-        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-
-        if (panel.style.display === 'block') {
-            loadNotifications();
-        }
-    }
-
-    function loadNotifications() {
-        fetch('/patient/notifications')
-            .then(response => response.text())
-            .then(html => {
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(html, 'text/html');
-                const notifications = doc.querySelectorAll('.notification-item');
-
-                const list = document.querySelector('.notifications-list');
-                list.innerHTML = '';
-
-                if (notifications.length === 0) {
-                    list.innerHTML = '<p class="empty-notifications">Нет уведомлений</p>';
-                } else {
-                    notifications.forEach(notif => {
-                        list.appendChild(notif.cloneNode(true));
-                    });
-                }
-            });
-    }
-
-    // График
-    const ctx = document.getElementById('appointmentsChart');
-    if (ctx) {
-        new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн'],
-                datasets: [{
-                    label: 'Консультации',
-                    data: [12, 19, 3, 5, 2, 3],
-                    borderColor: 'rgb(102, 126, 234)',
-                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
-                    tension: 0.4,
-                    fill: true
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: { display: false }
-                },
-                scales: {
-                    y: { beginAtZero: true }
-                }
-            }
-        });
-    }
-
-    // Подсчет статусов
-    document.addEventListener('DOMContentLoaded', () => {
-        const pendingRows = document.querySelectorAll('.badge-warning');
-        const el = document.getElementById('pending-count');
-        if (el) el.textContent = pendingRows.length;
-    });
-
-    // Анимация при скролле
-    const observerOptions = { threshold: 0.1 };
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) entry.target.classList.add('visible');
-        });
-    }, observerOptions);
-
-    document.querySelectorAll('.table-row-animated').forEach(row => observer.observe(row));
-</script>
 </body>
 </html>

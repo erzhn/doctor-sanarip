@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Пользователи', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head"><h1>Пользователи</h1></div>
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>ФИО</th><th>Логин</th><th>Роль</th><th>Состояние</th><th>Действия</th></tr></thead>
+                <tbody>
+                <tr th:each="u : ${users}" th:with="doctor=${doctors.get(u.id)}, self=${currentUser != null and u.id == currentUser.id}">
+                    <td th:text="${u.fullName}"></td>
+                    <td th:text="${u.username}"></td>
+                    <td>
+                        <span th:text="${u.role.title}"></span><span class="muted small" th:if="${doctor}" th:text="|, ${doctor.specialty.name}|"></span>
+                    </td>
+                    <td>
+                        <span class="badge badge--danger" th:unless="${u.enabled}">Заблокирован</span>
+                        <span class="badge badge--warning" th:if="${u.enabled and doctor != null and !doctor.approved}">Ждёт проверки</span>
+                        <span class="badge badge--success" th:if="${u.enabled and (doctor == null or doctor.approved)}">Активен</span>
+                    </td>
+                    <td>
+                        <span class="muted small" th:if="${self}">Это вы</span>
+                        <div class="row" th:unless="${self}">
+                            <form th:if="${doctor != null and !doctor.approved}" th:action="@{/admin/users/{id}/approve(id=${u.id})}" method="post"><button class="btn btn--sm" type="submit">Подтвердить врача</button></form>
+                            <form th:if="${u.role.name() != 'DOCTOR'}" th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post" data-confirm="Изменить роль пользователя?">
+                                <input type="hidden" name="role" th:value="${u.role.name() == 'ADMIN' ? 'PATIENT' : 'ADMIN'}">
+                                <button class="btn btn--sm btn--ghost" type="submit" th:text="${u.role.name() == 'ADMIN' ? 'Сделать пациентом' : 'Сделать администратором'}"></button>
+                            </form>
+                            <form th:action="@{/admin/users/{id}/enabled(id=${u.id})}" method="post" th:attr="data-confirm=${u.enabled ? 'Заблокировать пользователя? Его сессия завершится.' : null}">
+                                <input type="hidden" name="value" th:value="${!u.enabled}">
+                                <button class="btn btn--sm" th:classappend="${u.enabled} ? 'btn--danger' : 'btn--ghost'" type="submit" th:text="${u.enabled ? 'Заблокировать' : 'Разблокировать'}"></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="card auth">
+        <h2>Новый пользователь</h2>
+        <form class="form" th:action="@{/admin/users}" th:object="${form}" method="post">
+            <p class="alert alert--danger" role="alert" th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></p>
+            <label class="field"><span>Роль</span>
+                <select th:field="*{role}" data-role-select required><option th:each="r : ${roles}" th:value="${r}" th:text="${r.title}"></option></select>
+                <span class="field-error" th:if="${#fields.hasErrors('role')}" th:errors="*{role}"></span></label>
+            <label class="field"><span>ФИО</span>
+                <input type="text" th:field="*{fullName}" autocomplete="off" required maxlength="160">
+                <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></span></label>
+            <label class="field"><span>Логин</span>
+                <input type="text" th:field="*{username}" autocomplete="off" autocapitalize="none" required minlength="3" maxlength="50">
+                <span class="field-error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></span></label>
+            <label class="field"><span>Пароль</span>
+                <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="8">
+                <small>Не короче 8 символов</small>
+                <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span><span class="field-error" th:if="${#fields.hasErrors('passwordFitsBcrypt')}" th:errors="*{passwordFitsBcrypt}"></span></label>
+            <div class="fields">
+            <label class="field"><span>Телефон</span>
+                <input type="tel" th:field="*{phone}" autocomplete="off" maxlength="30" placeholder="+996 700 000 000">
+                <span class="field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></span></label>
+            <label class="field"><span>Почта</span>
+                <input type="email" th:field="*{email}" autocomplete="off" maxlength="120">
+                <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span></label>
+            </div>
+            <div class="form" data-doctor-fields>
+                <label class="field"><span>Специальность</span>
+                    <select th:field="*{specialtyId}">
+                        <option value="">Выберите</option>
+                        <option th:each="s : ${specialties}" th:value="${s.id}" th:text="${s.name}"></option>
+                    </select>
+                    <span class="field-error" th:if="${#fields.hasErrors('specialtyId')}" th:errors="*{specialtyId}"></span><span class="field-error" th:if="${#fields.hasErrors('specialtyChosen')}" th:errors="*{specialtyChosen}"></span></label>
+                <label class="field"><span>О себе</span><textarea th:field="*{bio}" maxlength="2000"></textarea><span class="field-error" th:if="${#fields.hasErrors('bio')}" th:errors="*{bio}"></span></label>
+            </div>
+            <button class="btn" type="submit">Создать пользователя</button>
+        </form>
+    </section>
+</div>
+</body>
+</html>

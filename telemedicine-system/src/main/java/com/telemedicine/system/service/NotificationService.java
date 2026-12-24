@@ -1,48 +1,51 @@
 package com.telemedicine.system.service;
 
+import com.telemedicine.system.exception.NotFoundException;
 import com.telemedicine.system.model.Notification;
 import com.telemedicine.system.model.User;
 import com.telemedicine.system.repository.NotificationRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class NotificationService {
 
-    @Autowired
-    private NotificationRepository notificationRepository;
+    private final NotificationRepository notificationRepository;
 
-    public Notification createNotification(User user, String title, String message, String type) {
+    @Transactional
+    public void send(User user, String title, String message, String link) {
         Notification notification = new Notification();
         notification.setUser(user);
         notification.setTitle(title);
         notification.setMessage(message);
-        notification.setType(type);
-        notification.setIsRead(false);
-        return notificationRepository.save(notification);
+        notification.setLink(link);
+        notificationRepository.save(notification);
     }
 
-    public List<Notification> getUserNotifications(Long userId) {
-        return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    @Transactional(readOnly = true)
+    public List<Notification> findLatest(Long userId) {
+        return notificationRepository.findTop100ByUserIdOrderByCreatedAtDescIdDesc(userId);
     }
 
-    public Long getUnreadCount(Long userId) {
-        return notificationRepository.countByUserIdAndIsReadFalse(userId);
+    @Transactional(readOnly = true)
+    public long countUnread(Long userId) {
+        return notificationRepository.countByUserIdAndReadFalse(userId);
     }
 
-    public void markAsRead(Long notificationId) {
-        Notification notification = notificationRepository.findById(notificationId).orElse(null);
-        if (notification != null) {
-            notification.setIsRead(true);
-            notificationRepository.save(notification);
-        }
+    /** Отмечает своё уведомление прочитанным и возвращает путь, куда оно ведёт. */
+    @Transactional
+    public String open(Long userId, Long notificationId) {
+        Notification notification = notificationRepository.findByIdAndUserId(notificationId, userId)
+                .orElseThrow(() -> new NotFoundException("Уведомление не найдено"));
+        notification.setRead(true);
+        return notification.getLink() == null ? "/notifications" : notification.getLink();
     }
 
-    public void markAllAsRead(Long userId) {
-        List<Notification> notifications = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
-        notifications.forEach(n -> n.setIsRead(true));
-        notificationRepository.saveAll(notifications);
+    @Transactional
+    public void markAllRead(Long userId) {
+        notificationRepository.markAllRead(userId);
     }
 }

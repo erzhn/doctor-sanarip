@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Мои рецепты', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head">
+        <h1>Мои рецепты</h1>
+        <a class="btn btn--ghost" th:href="@{/patient/pharmacy}">В аптеку</a>
+    </div>
+    <section class="card">
+        <p class="empty" th:if="${#lists.isEmpty(prescriptions)}">Рецепты появятся здесь после консультации.</p>
+        <ul class="list" th:unless="${#lists.isEmpty(prescriptions)}">
+                <li th:each="p : ${prescriptions}">
+                    <h3 th:text="${p.medicine.name}"></h3>
+                    <p th:text="${p.dosage}"></p>
+                    <p class="muted" th:if="${!#strings.isEmpty(p.instructions)}" th:text="${p.instructions}"></p>
+                    <p class="small" th:if="${diagnoses.containsKey(p.appointment.id)}">Диагноз: <span th:text="${diagnoses.get(p.appointment.id)}"></span></p>
+                    <p class="muted small"><a th:href="@{/patient/appointments/{id}(id=${p.appointment.id})}" th:text="${p.appointment.doctor.user.fullName}"></a>, <time th:text="${#temporals.format(p.createdAt, 'dd.MM.yyyy HH:mm')}"></time></p>
+                </li>
+            </ul>
+    </section>
+</div>
+</body>
+</html>

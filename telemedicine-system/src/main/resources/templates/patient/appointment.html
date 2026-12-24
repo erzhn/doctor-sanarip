@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Приём', ~{::#content})}">
+<body>
+<div id="content" th:remove="tag">
+    <div class="page-head">
+        <div>
+            <h1>Приём <time th:text="${#temporals.format(appointment.dateTime, 'dd.MM.yyyy HH:mm')}"></time></h1>
+            <p class="muted" th:text="|${appointment.doctor.user.fullName}, ${appointment.doctor.specialty.name}|"></p>
+        </div>
+        <span th:replace="~{fragments/parts :: status(${appointment.status})}"></span>
+    </div>
+    <div class="row">
+        <a class="btn" th:if="${appointment.chatAvailable}" th:href="@{/chat/{id}(id=${appointment.id})}">Открыть чат</a>
+        <a class="btn btn--ghost" th:if="${appointment.chatAvailable and !appointment.completed}" th:href="@{/video-consultation}">Видеосвязь</a>
+        <a class="btn btn--ghost" th:if="${appointment.open}" th:href="@{/patient/appointments/{id}/reschedule(id=${appointment.id})}">Перенести</a>
+        <form th:if="${appointment.open}" th:action="@{/patient/cancel-appointment/{id}(id=${appointment.id})}" method="post" data-confirm="Отменить запись?">
+            <button class="btn btn--danger" type="submit">Отменить запись</button>
+        </form>
+    </div>
+    <div class="split">
+        <section class="card">
+            <h2>Заключение врача</h2>
+            <p class="muted" th:if="${record == null}">Появится после консультации.</p>
+            <th:block th:if="${record != null}">
+                <div><h3>Диагноз</h3><p class="pre" th:text="${record.diagnosis}"></p></div>
+                <div th:if="${!#strings.isEmpty(record.notes)}"><h3>Заметки</h3><p class="pre" th:text="${record.notes}"></p></div>
+                <div th:if="${!#strings.isEmpty(record.recommendations)}"><h3>Рекомендации</h3><p class="pre" th:text="${record.recommendations}"></p></div>
+            </th:block>
+        </section>
+        <section class="card">
+            <h2>Рецепты</h2>
+            <p class="muted" th:if="${#lists.isEmpty(prescriptions)}">Рецептов по этому приёму нет.</p>
+            <ul class="list" th:unless="${#lists.isEmpty(prescriptions)}">
+                <li th:each="p : ${prescriptions}">
+                    <h3 th:text="${p.medicine.name}"></h3>
+                    <p th:text="${p.dosage}"></p>
+                    <p class="muted" th:if="${!#strings.isEmpty(p.instructions)}" th:text="${p.instructions}"></p>
+                    
+                </li>
+            </ul>
+            <a th:unless="${#lists.isEmpty(prescriptions)}" th:href="@{/patient/pharmacy}">Заказать в аптеке</a>
+        </section>
+        <section class="card" th:if="${appointment.completed}">
+            <h2>Отзыв</h2>
+            <th:block th:if="${review != null}">
+                <span th:replace="~{fragments/parts :: stars(${review.rating})}"></span>
+                <p class="pre" th:if="${review.comment}" th:text="${review.comment}"></p>
+            </th:block>
+            <form class="form" th:if="${review == null}" th:action="@{/patient/appointments/{id}/review(id=${appointment.id})}" method="post">
+                <label class="field"><span>Оценка</span>
+                    <select name="rating" required>
+                        <option value="">Выберите</option>
+                        <option value="5">5, отлично</option><option value="4">4, хорошо</option><option value="3">3, нормально</option><option value="2">2, плохо</option><option value="1">1, очень плохо</option>
+                    </select></label>
+                <label class="field"><span>Комментарий</span><textarea name="comment" maxlength="1000"></textarea><small>Отзыв публикуется без вашего имени.</small></label>
+                <div><button class="btn" type="submit">Оставить отзыв</button></div>
+            </form>
+        </section>
+    </div>
+</div>
+</body>
+</html>
