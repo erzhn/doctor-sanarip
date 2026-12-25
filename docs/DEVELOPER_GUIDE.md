@@ -24,10 +24,10 @@ Doctor Sanarip: веб-приложение на Spring Boot, построенн
 
 ## 2. Репозиторий проекта
 
-Адрес: <https://github.com/erzhn/my-project>
+Адрес: <https://github.com/erzhn/doctor-sanarip>
 
 ```powershell
-git clone https://github.com/erzhn/my-project
+git clone https://github.com/erzhn/doctor-sanarip
 ```
 
 | Путь | Что внутри |
@@ -213,7 +213,7 @@ stateDiagram-v2
 
 ### Запуск в IntelliJ IDEA
 
-1. File → Open, выберите папку `my-project`.
+1. File → Open, выберите папку `doctor-sanarip`.
 2. Если Maven не подключился, нажмите правой кнопкой на `telemedicine-system/pom.xml` → Add as Maven Project.
 3. Укажите JDK 17 или новее: File → Project Structure → Project → SDK.
 4. Создайте `telemedicine-system/.env` по образцу `.env.example`.
