@@ -117,5 +117,5 @@ pg_restore -U postgres -d doctor_sanarip_restored doctor_sanarip.dump
 
 ## Документация
 
-- [Руководство пользователя](docs/USER_GUIDE.md)
-- [Руководство программиста](docs/DEVELOPER_GUIDE.md): устройство кода, база данных, безопасность, API
+- [Руководство пользователя](docs/USER_GUIDE.md): работа пациента, врача и администратора со снимками экранов
+- [Руководство программиста](docs/DEVELOPER_GUIDE.md): устройство кода, база данных, безопасность, запуск в IDEA, API, доработка
