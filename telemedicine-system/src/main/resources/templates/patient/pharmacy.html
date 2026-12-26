@@ -8,12 +8,12 @@
     </div>
     <p class="card empty" th:if="${#lists.isEmpty(medicines)}">Каталог пока пуст.</p>
     <div class="grid">
-        <article class="card" th:each="m : ${medicines}" th:with="locked=${m.prescriptionRequired and !prescribed.contains(m.id)}">
+        <article class="card" th:each="m : ${medicines}" th:with="locked=${m.prescriptionRequired and !prescribed.containsKey(m.id)}">
             <div>
                 <h2 th:text="${m.name}"></h2>
                 <p class="muted" th:text="${m.description}"></p>
             </div>
-            <p th:if="${m.prescriptionRequired}"><span class="badge" th:classappend="${locked} ? 'badge--warning' : 'badge--success'" th:text="${locked ? 'Нужен рецепт' : 'Рецепт есть'}"></span></p>
+            <p th:if="${m.prescriptionRequired}"><span class="badge" th:classappend="${locked} ? 'badge--warning' : 'badge--success'" th:text="${locked ? 'Нужен рецепт' : 'По рецепту: ещё ' + prescribed.get(m.id) + ' уп.'}"></span></p>
             <div class="row row--between">
                 <strong th:text="${#numbers.formatDecimal(m.price, 1, 'NONE', 2, 'COMMA') + ' сом'}"></strong>
                 <form th:unless="${locked}" th:action="@{/patient/cart/add}" method="post">

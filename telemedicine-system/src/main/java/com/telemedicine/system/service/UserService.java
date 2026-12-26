@@ -30,6 +30,7 @@ public class UserService {
     private final DoctorRepository doctorRepository;
     private final SpecialtyRepository specialtyRepository;
     private final NotificationService notificationService;
+    private final AppointmentService appointmentService;
     private final PasswordEncoder passwordEncoder;
     private final SessionRegistry sessionRegistry;
 
@@ -77,9 +78,7 @@ public class UserService {
         doctor.setApproved(approved);
         doctorRepository.save(doctor);
         if (!approved) {
-            for (User admin : userRepository.findByRoleAndEnabledTrue(Role.ADMIN)) {
-                notificationService.send(admin, "Новый врач ждёт проверки", user.getFullName(), "/admin/users");
-            }
+            notificationService.sendToAdmins("Новый врач ждёт проверки", user.getFullName(), "/admin/users");
         }
     }
 
@@ -101,25 +100,35 @@ public class UserService {
         user.setEmail(blankToNull(form.getEmail()));
     }
 
+    /** Старый пароль мог узнать посторонний, поэтому все входы, кроме текущей сессии, завершаются. */
     @Transactional
-    public void changePassword(Long userId, PasswordForm form) {
+    public void changePassword(Long userId, PasswordForm form, String currentSessionId) {
         User user = getById(userId);
         if (!passwordEncoder.matches(form.getCurrentPassword(), user.getPassword())) {
             throw new BusinessException("Текущий пароль введён неверно");
         }
         user.setPassword(passwordEncoder.encode(form.getNewPassword()));
+        signOut(user, currentSessionId);
     }
 
+    /**
+     * Блокирует или разблокирует пользователя. Заблокированный врач принять не сможет,
+     * поэтому его предстоящие приёмы отменяются, а пациенты получают уведомление.
+     *
+     * @return сколько приёмов отменено
+     */
     @Transactional
-    public void setEnabled(Long adminId, Long userId, boolean enabled) {
+    public int setEnabled(Long adminId, Long userId, boolean enabled) {
         if (adminId.equals(userId)) {
             throw new BusinessException("Нельзя заблокировать самого себя");
         }
         User user = getById(userId);
         user.setEnabled(enabled);
-        if (!enabled) {
-            endSessions(user.getUsername());
+        if (enabled) {
+            return 0;
         }
+        signOut(user, null);
+        return user.getRole() == Role.DOCTOR ? appointmentService.cancelAllOfDoctor(userId) : 0;
     }
 
     /** Меняет роль между пациентом и администратором. Врачу нужен профиль, поэтому его создают отдельно. */
@@ -133,14 +142,17 @@ public class UserService {
             throw new BusinessException("Роль врача связана с профилем: создайте отдельную учётную запись врача");
         }
         user.setRole(role);
-        endSessions(user.getUsername());
+        signOut(user, null);
     }
 
-    /** Завершает открытые сессии, чтобы блокировка и новая роль подействовали сразу. */
-    private void endSessions(String username) {
+    /** Завершает сессии и отзывает токены API, чтобы блокировка, новая роль или пароль подействовали сразу. */
+    private void signOut(User user, String exceptSessionId) {
+        user.setTokenVersion(user.getTokenVersion() + 1);
         for (Object principal : sessionRegistry.getAllPrincipals()) {
-            if (principal instanceof UserPrincipal user && user.getUsername().equals(username)) {
-                sessionRegistry.getAllSessions(principal, false).forEach(SessionInformation::expireNow);
+            if (principal instanceof UserPrincipal signedIn && signedIn.getId().equals(user.getId())) {
+                sessionRegistry.getAllSessions(principal, false).stream()
+                        .filter(session -> !session.getSessionId().equals(exceptSessionId))
+                        .forEach(SessionInformation::expireNow);
             }
         }
     }

@@ -35,7 +35,7 @@
                     <h3 th:text="${p.medicine.name}"></h3>
                     <p th:text="${p.dosage}"></p>
                     <p class="muted" th:if="${!#strings.isEmpty(p.instructions)}" th:text="${p.instructions}"></p>
-                    
+                    <p th:replace="~{fragments/parts :: prescriptionTerm(${p})}"></p>
                 </li>
             </ul>
             <a th:unless="${#lists.isEmpty(prescriptions)}" th:href="@{/patient/pharmacy}">Заказать в аптеке</a>

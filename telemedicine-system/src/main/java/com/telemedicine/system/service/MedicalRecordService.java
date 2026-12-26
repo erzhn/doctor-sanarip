@@ -1,5 +1,6 @@
 package com.telemedicine.system.service;
 
+import com.telemedicine.system.config.AppProperties;
 import com.telemedicine.system.dto.MedicalRecordForm;
 import com.telemedicine.system.dto.PrescriptionForm;
 import com.telemedicine.system.exception.BusinessException;
@@ -11,6 +12,7 @@ import com.telemedicine.system.model.Prescription;
 import com.telemedicine.system.repository.MedicalRecordRepository;
 import com.telemedicine.system.repository.MedicineRepository;
 import com.telemedicine.system.repository.PrescriptionRepository;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,6 +31,7 @@ public class MedicalRecordService {
     private final MedicineRepository medicineRepository;
     private final AppointmentService appointmentService;
     private final NotificationService notificationService;
+    private final AppProperties properties;
 
     @Transactional(readOnly = true)
     public Optional<MedicalRecord> findRecord(Long appointmentId, Long userId) {
@@ -77,6 +80,8 @@ public class MedicalRecordService {
         prescription.setMedicine(medicineRepository.findById(form.getMedicineId())
                 .filter(Medicine::isActive)
                 .orElseThrow(() -> new BusinessException("Выберите лекарство из списка")));
+        prescription.setQuantity(form.getQuantity());
+        prescription.setValidUntil(LocalDate.now().plusDays(properties.pharmacy().prescriptionValidDays()));
         prescription.setDosage(form.getDosage().trim());
         prescription.setInstructions(form.getInstructions());
         prescriptionRepository.save(prescription);
@@ -86,8 +91,12 @@ public class MedicalRecordService {
     @Transactional
     public void deletePrescription(Long doctorUserId, Long appointmentId, Long prescriptionId) {
         getRecordable(doctorUserId, appointmentId);
-        prescriptionRepository.delete(prescriptionRepository.findByIdAndAppointmentId(prescriptionId, appointmentId)
-                .orElseThrow(() -> new NotFoundException("Рецепт не найден")));
+        Prescription prescription = prescriptionRepository.findByIdAndAppointmentId(prescriptionId, appointmentId)
+                .orElseThrow(() -> new NotFoundException("Рецепт не найден"));
+        if (prescription.isOrdered()) {
+            throw new BusinessException("По этому рецепту уже заказали лекарство, удалить его нельзя");
+        }
+        prescriptionRepository.delete(prescription);
     }
 
     private Appointment getRecordable(Long doctorUserId, Long appointmentId) {

@@ -35,7 +35,20 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     boolean existsBySlotIdAndStatusNot(Long slotId, AppointmentStatus status);
 
-    boolean existsByPatientIdAndDateTimeAndStatusIn(Long patientId, LocalDateTime dateTime, Collection<AppointmentStatus> statuses);
+    /** Есть ли у пациента запись, которая пересекается с интервалом. exceptId: переносимая запись или 0. */
+    @Query("""
+            select count(a) > 0 from Appointment a
+            where a.patient.id = :patientId and a.id <> :exceptId and a.status in :statuses
+              and a.slot.startTime < :end and a.slot.endTime > :start
+            """)
+    boolean existsOverlapping(Long patientId, LocalDateTime start, LocalDateTime end,
+                              Collection<AppointmentStatus> statuses, long exceptId);
+
+    @EntityGraph(attributePaths = {"patient", "doctor.user"})
+    List<Appointment> findByDoctorUserIdAndStatusIn(Long doctorUserId, Collection<AppointmentStatus> statuses);
+
+    @EntityGraph(attributePaths = {"patient", "doctor.user"})
+    List<Appointment> findByStatusAndDateTimeBefore(AppointmentStatus status, LocalDateTime dateTime);
 
     @Query("select a.slot.id from Appointment a where a.doctor.id = :doctorId and a.status <> CANCELLED and a.slot is not null")
     List<Long> findBusySlotIds(Long doctorId);

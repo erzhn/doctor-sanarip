@@ -72,8 +72,9 @@ public class AdminController {
     @PostMapping("/users/{id}/enabled")
     public String setEnabled(@AuthenticationPrincipal UserPrincipal admin, @PathVariable Long id,
                              @RequestParam boolean value, RedirectAttributes flash) {
-        userService.setEnabled(admin.getId(), id, value);
-        flash.addFlashAttribute("flashMessage", value ? "Пользователь разблокирован" : "Пользователь заблокирован");
+        int cancelled = userService.setEnabled(admin.getId(), id, value);
+        String message = value ? "Пользователь разблокирован" : "Пользователь заблокирован";
+        flash.addFlashAttribute("flashMessage", cancelled == 0 ? message : message + ". Отменено записей: " + cancelled);
         return "redirect:/admin/users";
     }
 
@@ -86,8 +87,8 @@ public class AdminController {
     }
 
     @PostMapping("/users/{id}/approve")
-    public String approveDoctor(@PathVariable Long id, RedirectAttributes flash) {
-        doctorService.approve(id);
+    public String approveDoctor(@PathVariable Long id, @RequestParam Long specialtyId, RedirectAttributes flash) {
+        doctorService.approve(id, specialtyId);
         flash.addFlashAttribute("flashMessage", "Врач подтверждён и виден пациентам");
         return "redirect:/admin/users";
     }

@@ -67,8 +67,13 @@ class Fixtures {
         return appointmentService.book(patient.getId(), slot(doctor, 3).getId());
     }
 
+    /** Запись, которая начнётся через 10 минут: врач уже может начать консультацию. */
+    Appointment bookedSoon(UserPrincipal patient, UserPrincipal doctor) {
+        return appointmentService.book(patient.getId(), slot(doctor, LocalDateTime.now().plusMinutes(10)).getId());
+    }
+
     Appointment inProgress(UserPrincipal patient, UserPrincipal doctor) {
-        Appointment appointment = booked(patient, doctor);
+        Appointment appointment = bookedSoon(patient, doctor);
         appointmentService.confirm(doctor.getId(), appointment.getId());
         appointmentService.start(doctor.getId(), appointment.getId());
         return appointment;

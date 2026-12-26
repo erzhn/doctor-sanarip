@@ -2,12 +2,16 @@ package com.telemedicine.system.controller.api;
 
 import com.telemedicine.system.exception.BusinessException;
 import com.telemedicine.system.exception.NotFoundException;
+import com.telemedicine.system.security.TooManyAttemptsException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -38,6 +42,18 @@ public class ApiExceptionHandler {
         FieldError field = e.getBindingResult().getFieldError();
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 field == null ? "Проверьте запрос" : field.getField() + ": " + field.getDefaultMessage());
+    }
+
+    /** При входе недоступность базы приходит как InternalAuthenticationServiceException, это не ошибка пароля. */
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class,
+            InternalAuthenticationServiceException.class})
+    public ProblemDetail databaseUnavailable() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Сервис временно недоступен, повторите запрос позже");
+    }
+
+    @ExceptionHandler(TooManyAttemptsException.class)
+    public ProblemDetail tooManyAttempts(TooManyAttemptsException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
     }
 
     @ExceptionHandler(AuthenticationException.class)

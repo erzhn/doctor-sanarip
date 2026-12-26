@@ -29,6 +29,10 @@ public class WebConfig implements WebMvcConfigurer {
                 if (page == null || page.getViewName() == null || page.getViewName().startsWith("redirect:")) {
                     return;
                 }
+                // Страница сбоя не обращается к базе: причиной может быть именно она
+                if (response.getStatus() >= HttpServletResponse.SC_INTERNAL_SERVER_ERROR) {
+                    return;
+                }
                 if (request.getUserPrincipal() instanceof Authentication auth
                         && auth.getPrincipal() instanceof UserPrincipal user) {
                     page.addObject("currentUser", userService.getById(user.getId()));

@@ -4,7 +4,9 @@ import com.telemedicine.system.dto.UserForm;
 import com.telemedicine.system.model.Appointment;
 import com.telemedicine.system.model.AppointmentStatus;
 import com.telemedicine.system.model.Role;
+import com.telemedicine.system.repository.SpecialtyRepository;
 import com.telemedicine.system.repository.UserRepository;
+import com.telemedicine.system.security.LoginAttempts;
 import com.telemedicine.system.security.UserPrincipal;
 import com.telemedicine.system.service.AppointmentService;
 import com.telemedicine.system.service.NotificationService;
@@ -36,6 +38,8 @@ class WebSecurityTest extends IntegrationTest {
     private UserRepository users;
     @Autowired
     private UserService userService;
+    @Autowired
+    private SpecialtyRepository specialties;
 
     @Test
     void strangerCannotTouchForeignAppointment() throws Exception {
@@ -111,14 +115,57 @@ class WebSecurityTest extends IntegrationTest {
     @Test
     void blockedUserIsSignedOutAndCannotReturn() throws Exception {
         UserPrincipal patient = given.user(Role.PATIENT);
-        MockHttpSession session = (MockHttpSession) mvc.perform(formLogin().user(patient.getUsername()).password(Fixtures.PASSWORD))
-                .andExpect(authenticated()).andReturn().getRequest().getSession();
+        MockHttpSession session = signIn(patient);
         mvc.perform(get("/patient/dashboard").session(session)).andExpect(status().isOk());
 
         userService.setEnabled(given.user(Role.ADMIN).getId(), patient.getId(), false);
 
         mvc.perform(get("/patient/dashboard").session(session)).andExpect(redirectedUrl("/login?expired"));
         mvc.perform(formLogin().user(patient.getUsername()).password(Fixtures.PASSWORD)).andExpect(unauthenticated());
+    }
+
+    @Test
+    void passwordChangeSignsOutOtherDevicesOnly() throws Exception {
+        UserPrincipal patient = given.user(Role.PATIENT);
+        MockHttpSession mine = signIn(patient);
+        MockHttpSession other = signIn(patient);
+
+        mvc.perform(post("/profile/password").session(mine).with(csrf())
+                .param("currentPassword", Fixtures.PASSWORD).param("newPassword", "NewPassword2")).andExpect(redirectedUrl("/profile"));
+
+        mvc.perform(get("/patient/dashboard").session(mine)).andExpect(status().isOk());
+        mvc.perform(get("/patient/dashboard").session(other)).andExpect(redirectedUrl("/login?expired"));
+    }
+
+    @Test
+    void passwordGuessingIsStoppedForThatAddressOnly() throws Exception {
+        UserPrincipal patient = given.user(Role.PATIENT);
+        for (int i = 0; i < LoginAttempts.MAX_PER_LOGIN; i++) {
+            mvc.perform(login(patient, "wrong" + i, "10.0.0.1")).andExpect(redirectedUrl("/login?error"));
+        }
+        mvc.perform(login(patient, Fixtures.PASSWORD, "10.0.0.1")).andExpect(redirectedUrl("/login?blocked"));
+        mvc.perform(get("/login?blocked")).andExpect(content().string(containsString("Слишком много попыток")));
+        mvc.perform(login(patient, Fixtures.PASSWORD, "10.0.0.2")).andExpect(redirectedUrl("/home"));
+    }
+
+    @Test
+    void newSpecialtyNeedsNewApproval() throws Exception {
+        UserPrincipal doctor = given.user(Role.DOCTOR);
+        UserPrincipal admin = given.user(Role.ADMIN);
+        Long before = given.profileOf(doctor).getSpecialty().getId();
+        Long after = specialties.findAllByOrderByName().get(1).getId();
+
+        mvc.perform(doctorProfile(doctor, before)).andExpect(redirectedUrl("/profile"));
+        assertThat(given.profileOf(doctor).isApproved()).as("та же специальность").isTrue();
+
+        mvc.perform(doctorProfile(doctor, after)).andExpect(flash().attribute("flashMessage", containsString("проверит")));
+        assertThat(given.profileOf(doctor).isApproved()).isFalse();
+        assertThat(notifications.findLatest(admin.getId()).get(0).getTitle()).isEqualTo("Врач сменил специальность");
+
+        mvc.perform(approval(admin, doctor, before)).andExpect(flash().attribute("flashError", containsString("только что сменил")));
+        assertThat(given.profileOf(doctor).isApproved()).isFalse();
+        mvc.perform(approval(admin, doctor, after)).andExpect(redirectedUrl("/admin/users"));
+        assertThat(given.profileOf(doctor).isApproved()).isTrue();
     }
 
     @Test
@@ -138,6 +185,29 @@ class WebSecurityTest extends IntegrationTest {
         mvc.perform(get("/patient/dashboard").with(user(patient)))
                 .andExpect(content().string(not(containsString("<script>alert(1)"))))
                 .andExpect(content().string(containsString("&lt;script&gt;")));
+    }
+
+    private MockHttpSession signIn(UserPrincipal who) throws Exception {
+        return (MockHttpSession) mvc.perform(formLogin().user(who.getUsername()).password(Fixtures.PASSWORD))
+                .andExpect(authenticated()).andReturn().getRequest().getSession();
+    }
+
+    private static MockHttpServletRequestBuilder login(UserPrincipal who, String password, String address) {
+        return post("/login").with(csrf()).param("username", who.getUsername()).param("password", password)
+                .with(request -> {
+                    request.setRemoteAddr(address);
+                    return request;
+                });
+    }
+
+    private static MockHttpServletRequestBuilder doctorProfile(UserPrincipal doctor, Long specialtyId) {
+        return post("/profile/doctor").with(user(doctor)).with(csrf()).param("specialtyId", specialtyId.toString())
+                .param("yearsExperience", "3").param("consultationPrice", "500").param("languages", "Русский");
+    }
+
+    private static MockHttpServletRequestBuilder approval(UserPrincipal admin, UserPrincipal doctor, Long specialtyId) {
+        return post("/admin/users/" + doctor.getId() + "/approve").with(user(admin)).with(csrf())
+                .param("specialtyId", specialtyId.toString());
     }
 
     private static MockHttpServletRequestBuilder registration(String username, String role) {

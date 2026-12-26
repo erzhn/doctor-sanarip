@@ -9,12 +9,15 @@ import com.telemedicine.system.model.DoctorSlot;
 import com.telemedicine.system.model.User;
 import com.telemedicine.system.repository.AppointmentRepository;
 import com.telemedicine.system.repository.DoctorSlotRepository;
+import com.telemedicine.system.repository.UserRepository;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,12 +27,14 @@ public class AppointmentService {
 
     private static final List<AppointmentStatus> ACTIVE =
             List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED, AppointmentStatus.IN_PROGRESS);
+    /** Приём ещё не начался. */
+    private static final List<AppointmentStatus> OPEN = List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED);
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final AppointmentRepository appointmentRepository;
     private final DoctorSlotRepository slotRepository;
+    private final UserRepository userRepository;
     private final DoctorService doctorService;
-    private final UserService userService;
     private final NotificationService notificationService;
     private final AppProperties properties;
 
@@ -69,8 +74,8 @@ public class AppointmentService {
 
     @Transactional
     public Appointment book(Long patientId, Long slotId) {
-        DoctorSlot slot = lockFreeSlot(slotId, patientId);
-        User patient = userService.getById(patientId);
+        User patient = lockPatient(patientId);
+        DoctorSlot slot = lockFreeSlot(slotId, patientId, 0);
 
         Appointment appointment = new Appointment();
         appointment.setPatient(patient);
@@ -85,9 +90,13 @@ public class AppointmentService {
 
     @Transactional
     public void reschedule(Long patientId, Long appointmentId, Long newSlotId) {
+        lockPatient(patientId);
         Appointment appointment = getForPatient(appointmentId, patientId);
         requireChangeAllowed(appointment);
-        DoctorSlot slot = lockFreeSlot(newSlotId, patientId);
+        if (!appointment.getDoctor().isApproved()) {
+            throw new BusinessException("Врач пока не принимает новые записи. Прежнее время остаётся за вами");
+        }
+        DoctorSlot slot = lockFreeSlot(newSlotId, patientId, appointmentId);
         if (!slot.getDoctor().getId().equals(appointment.getDoctor().getId())) {
             throw new BusinessException("Перенести запись можно только к тому же врачу");
         }
@@ -116,6 +125,9 @@ public class AppointmentService {
     public void confirm(Long doctorUserId, Long appointmentId) {
         Appointment appointment = getForDoctor(appointmentId, doctorUserId);
         requireStatus(appointment, AppointmentStatus.PENDING);
+        if (!appointment.getDateTime().isAfter(LocalDateTime.now())) {
+            throw new BusinessException("Время приёма уже прошло, подтвердить запись нельзя");
+        }
         appointment.setStatus(AppointmentStatus.CONFIRMED);
         notifyPatient(appointment, "Врач подтвердил запись");
     }
@@ -134,6 +146,10 @@ public class AppointmentService {
     public void start(Long doctorUserId, Long appointmentId) {
         Appointment appointment = getForDoctor(appointmentId, doctorUserId);
         requireStatus(appointment, AppointmentStatus.CONFIRMED);
+        if (LocalDateTime.now().isBefore(startAllowedFrom(appointment))) {
+            throw new BusinessException("Консультацию можно начать не раньше чем за %d мин до приёма"
+                    .formatted(properties.booking().startMinutesBefore()));
+        }
         appointment.setStatus(AppointmentStatus.IN_PROGRESS);
         appointment.setStartedAt(LocalDateTime.now());
         notifyPatient(appointment, "Консультация началась");
@@ -148,20 +164,57 @@ public class AppointmentService {
         notifyPatient(appointment, "Консультация завершена, можно оставить отзыв");
     }
 
+    /** С какого момента врач может начать консультацию. */
+    public LocalDateTime startAllowedFrom(Appointment appointment) {
+        return appointment.getDateTime().minusMinutes(properties.booking().startMinutesBefore());
+    }
+
+    // ---------- Действия системы ----------
+
+    /** Отменяет приёмы врача, которые ещё не начались: он больше не может их провести. */
+    @Transactional
+    public int cancelAllOfDoctor(Long doctorUserId) {
+        doctorService.getForUpdate(doctorUserId); // дожидаемся тех, кто записывается прямо сейчас
+        List<Appointment> open = appointmentRepository.findByDoctorUserIdAndStatusIn(doctorUserId, OPEN);
+        for (Appointment appointment : open) {
+            appointment.setStatus(AppointmentStatus.CANCELLED);
+            notifyPatient(appointment, "Запись отменена: врач больше не принимает");
+        }
+        return open.size();
+    }
+
+    /** Закрывает записи, которые врач так и не подтвердил до начала приёма. */
+    @Scheduled(fixedDelay = 5, timeUnit = TimeUnit.MINUTES)
+    @Transactional
+    public void cancelExpired() {
+        for (Appointment appointment : appointmentRepository.findByStatusAndDateTimeBefore(
+                AppointmentStatus.PENDING, LocalDateTime.now())) {
+            appointment.setStatus(AppointmentStatus.CANCELLED);
+            notifyPatient(appointment, "Запись отменена: врач не подтвердил её вовремя");
+        }
+    }
+
     // ---------- Правила ----------
 
-    private DoctorSlot lockFreeSlot(Long slotId, Long patientId) {
+    /** Записи одного пациента оформляются по очереди, иначе две одновременные не увидят пересечения. */
+    private User lockPatient(Long patientId) {
+        return userRepository.findByIdForUpdate(patientId)
+                .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
+    }
+
+    /** @param movedAppointmentId запись, которую переносят, или 0: сама себе она не мешает */
+    private DoctorSlot lockFreeSlot(Long slotId, Long patientId, long movedAppointmentId) {
         DoctorSlot slot = slotRepository.findByIdForUpdate(slotId)
                 .orElseThrow(() -> new NotFoundException("Это время больше недоступно"));
-        doctorService.getAvailable(slot.getDoctor().getId());
+        doctorService.getAvailableForBooking(slot.getDoctor().getId());
         if (!slot.getStartTime().isAfter(LocalDateTime.now())) {
             throw new BusinessException("Это время уже прошло, выберите другое");
         }
         if (appointmentRepository.existsBySlotIdAndStatusNot(slotId, AppointmentStatus.CANCELLED)) {
             throw slotTaken();
         }
-        if (appointmentRepository.existsByPatientIdAndDateTimeAndStatusIn(patientId, slot.getStartTime(), ACTIVE)) {
-            throw new BusinessException("У вас уже есть запись на это время");
+        if (appointmentRepository.existsOverlapping(patientId, slot.getStartTime(), slot.getEndTime(), ACTIVE, movedAppointmentId)) {
+            throw new BusinessException("У вас уже есть запись, которая пересекается с этим временем");
         }
         return slot;
     }

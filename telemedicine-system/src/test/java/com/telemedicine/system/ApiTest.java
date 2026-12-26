@@ -1,8 +1,10 @@
 package com.telemedicine.system;
 
 import com.jayway.jsonpath.JsonPath;
+import com.telemedicine.system.dto.PasswordForm;
 import com.telemedicine.system.model.Appointment;
 import com.telemedicine.system.model.Role;
+import com.telemedicine.system.security.LoginAttempts;
 import com.telemedicine.system.security.UserPrincipal;
 import com.telemedicine.system.service.UserService;
 import org.junit.jupiter.api.Test;
@@ -57,6 +59,27 @@ class ApiTest extends IntegrationTest {
     }
 
     @Test
+    void passwordChangeRevokesToken() throws Exception {
+        UserPrincipal patient = given.user(Role.PATIENT);
+        String token = login(patient);
+        PasswordForm form = new PasswordForm();
+        form.setCurrentPassword(Fixtures.PASSWORD);
+        form.setNewPassword("NewPassword2");
+        users.changePassword(patient.getId(), form, "session");
+        mvc.perform(get("/api/me").header("Authorization", token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void passwordGuessingIsStopped() throws Exception {
+        UserPrincipal patient = given.user(Role.PATIENT);
+        for (int i = 0; i < LoginAttempts.MAX_PER_LOGIN; i++) {
+            mvc.perform(credentials(patient, "wrong" + i)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(credentials(patient, Fixtures.PASSWORD)).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value("Слишком много попыток входа. Подождите 15 минут и попробуйте снова"));
+    }
+
+    @Test
     void badRequestsGetClearAnswers() throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"nobody\",\"password\":\"x\"}"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.detail").value("Неверный логин или пароль"));
@@ -72,10 +95,14 @@ class ApiTest extends IntegrationTest {
     }
 
     private String login(UserPrincipal user) throws Exception {
-        String body = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(user.getUsername(), Fixtures.PASSWORD)))
+        String body = mvc.perform(credentials(user, Fixtures.PASSWORD))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return "Bearer " + JsonPath.read(body, "$.accessToken");
+    }
+
+    private static MockHttpServletRequestBuilder credentials(UserPrincipal user, String password) {
+        return post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(user.getUsername(), password));
     }
 
     private static MockHttpServletRequestBuilder book(String token, Long slotId) {

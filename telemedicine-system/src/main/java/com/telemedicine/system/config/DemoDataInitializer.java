@@ -139,6 +139,7 @@ public class DemoDataInitializer implements ApplicationRunner {
         PrescriptionForm prescription = new PrescriptionForm();
         prescription.setMedicineId(medicineRepository.findAllByOrderByName().stream()
                 .filter(Medicine::isPrescriptionRequired).findFirst().orElseThrow().getId());
+        prescription.setQuantity(2);
         prescription.setDosage("1 таблетка 1 раз в день");
         prescription.setInstructions("После еды, 3 дня");
         medicalRecordService.addPrescription(doctorUser.getId(), visit.getId(), prescription);

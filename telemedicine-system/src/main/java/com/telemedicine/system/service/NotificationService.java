@@ -2,8 +2,10 @@ package com.telemedicine.system.service;
 
 import com.telemedicine.system.exception.NotFoundException;
 import com.telemedicine.system.model.Notification;
+import com.telemedicine.system.model.Role;
 import com.telemedicine.system.model.User;
 import com.telemedicine.system.repository.NotificationRepository;
+import com.telemedicine.system.repository.UserRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final UserRepository userRepository;
 
     @Transactional
     public void send(User user, String title, String message, String link) {
@@ -23,6 +26,13 @@ public class NotificationService {
         notification.setMessage(message);
         notification.setLink(link);
         notificationRepository.save(notification);
+    }
+
+    @Transactional
+    public void sendToAdmins(String title, String message, String link) {
+        for (User admin : userRepository.findByRoleAndEnabledTrue(Role.ADMIN)) {
+            send(admin, title, message, link);
+        }
     }
 
     @Transactional(readOnly = true)

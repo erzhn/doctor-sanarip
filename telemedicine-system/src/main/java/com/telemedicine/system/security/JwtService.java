@@ -3,6 +3,7 @@ package com.telemedicine.system.security;
 import com.telemedicine.system.config.AppProperties;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class JwtService {
 
+    private static final String VERSION = "ver";
+
     private final JwtEncoder encoder;
     private final CustomUserDetailsService userDetailsService;
     private final AppProperties properties;
@@ -27,6 +30,7 @@ public class JwtService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("doctor-sanarip")
                 .subject(user.getUsername())
+                .claim(VERSION, user.getTokenVersion())
                 .issuedAt(now)
                 .expiresAt(now.plus(properties.security().jwtTtl()))
                 .build();
@@ -34,11 +38,14 @@ public class JwtService {
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
-    /** Роль и блокировка читаются из БД, поэтому действуют сразу, а не после истечения токена. */
+    /** Роль, блокировка и смена пароля читаются из БД, поэтому действуют сразу, а не после истечения токена. */
     public UsernamePasswordAuthenticationToken authenticate(Jwt jwt) {
         UserPrincipal user = userDetailsService.loadUserByUsername(jwt.getSubject());
         if (!user.isEnabled()) {
             throw new DisabledException("Учётная запись заблокирована");
+        }
+        if (!(jwt.getClaim(VERSION) instanceof Number version) || version.intValue() != user.getTokenVersion()) {
+            throw new CredentialsExpiredException("Токен отозван");
         }
         return new UsernamePasswordAuthenticationToken(user, jwt, user.getAuthorities());
     }

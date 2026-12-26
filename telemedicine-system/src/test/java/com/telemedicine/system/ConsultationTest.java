@@ -21,6 +21,8 @@ import com.telemedicine.system.service.NotificationService;
 import com.telemedicine.system.service.PharmacyService;
 import com.telemedicine.system.service.ReviewService;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Collections;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,8 +93,18 @@ class ConsultationTest extends IntegrationTest {
     }
 
     @Test
-    void statusesFollowTheOrder() {
+    void consultationCannotStartLongBeforeItsTime() {
         Appointment visit = given.booked(patient, doctor);
+        appointments.confirm(doctor.getId(), visit.getId());
+        assertThatThrownBy(() -> appointments.start(doctor.getId(), visit.getId()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("не раньше чем за 15 мин");
+        assertThatThrownBy(() -> appointments.complete(doctor.getId(), visit.getId())).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> reviews.add(patient.getId(), visit.getId(), review(1))).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void statusesFollowTheOrder() {
+        Appointment visit = given.bookedSoon(patient, doctor);
         assertThatThrownBy(() -> appointments.start(doctor.getId(), visit.getId())).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> appointments.complete(doctor.getId(), visit.getId())).isInstanceOf(BusinessException.class);
         appointments.confirm(doctor.getId(), visit.getId());
@@ -118,17 +130,12 @@ class ConsultationTest extends IntegrationTest {
 
     @Test
     void prescriptionMedicineIsSoldOnlyWithPrescription() {
-        Medicine medicine = medicines.findAllByOrderByName().stream()
-                .filter(Medicine::isPrescriptionRequired).findFirst().orElseThrow();
+        Medicine medicine = prescriptionMedicine();
         Map<Long, Integer> cart = Map.of(medicine.getId(), 2);
         assertThatThrownBy(() -> pharmacy.placeOrder(patient.getId(), cart))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("по рецепту");
 
-        Appointment visit = given.inProgress(patient, doctor);
-        PrescriptionForm form = new PrescriptionForm();
-        form.setMedicineId(medicine.getId());
-        form.setDosage("1 таблетка в день");
-        records.addPrescription(doctor.getId(), visit.getId(), form);
+        prescribe(given.inProgress(patient, doctor), medicine, 2);
 
         MedicineOrder order = pharmacy.placeOrder(patient.getId(), cart);
         assertThat(order.getTotal()).isEqualByComparingTo(medicine.getPrice().multiply(BigDecimal.valueOf(2)));
@@ -137,6 +144,64 @@ class ConsultationTest extends IntegrationTest {
         assertThatThrownBy(() -> pharmacy.cancelByPatient(patient.getId(), order.getId())).isInstanceOf(BusinessException.class);
         Long stranger = given.user(Role.PATIENT).getId();
         assertThatThrownBy(() -> pharmacy.cancelByPatient(stranger, order.getId())).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void prescriptionCoversOnlyItsQuantity() {
+        Medicine medicine = prescriptionMedicine();
+        Appointment visit = given.inProgress(patient, doctor);
+        prescribe(visit, medicine, 2);
+        assertThatThrownBy(() -> pharmacy.placeOrder(patient.getId(), Map.of(medicine.getId(), 3)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("не больше 2 уп.");
+
+        MedicineOrder order = pharmacy.placeOrder(patient.getId(), Map.of(medicine.getId(), 2));
+        assertThat(pharmacy.findPrescribedQuantities(patient.getId())).isEmpty();
+        assertThatThrownBy(() -> pharmacy.placeOrder(patient.getId(), Map.of(medicine.getId(), 1)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("уже использован");
+        Long prescriptionId = records.findPrescriptions(visit.getId(), doctor.getId()).get(0).getId();
+        assertThatThrownBy(() -> records.deletePrescription(doctor.getId(), visit.getId(), prescriptionId))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("уже заказали");
+
+        pharmacy.cancelByPatient(patient.getId(), order.getId());
+        assertThat(pharmacy.findPrescribedQuantities(patient.getId())).containsEntry(medicine.getId(), 2);
+        records.deletePrescription(doctor.getId(), visit.getId(), prescriptionId);
+        assertThat(pharmacy.findOrders(patient.getId())).as("отменённый заказ остаётся в истории").hasSize(1);
+    }
+
+    @Test
+    void severalPrescriptionsAreUsedTogether() {
+        Medicine medicine = prescriptionMedicine();
+        Appointment visit = given.inProgress(patient, doctor);
+        prescribe(visit, medicine, 1);
+        prescribe(visit, medicine, 3);
+
+        MedicineOrder order = pharmacy.placeOrder(patient.getId(), Map.of(medicine.getId(), 3));
+
+        assertThat(order.getTotal()).isEqualByComparingTo(medicine.getPrice().multiply(BigDecimal.valueOf(3)));
+        assertThat(pharmacy.findPrescribedQuantities(patient.getId())).containsEntry(medicine.getId(), 1);
+    }
+
+    @Test
+    void expiredPrescriptionIsNotAccepted() {
+        Medicine medicine = prescriptionMedicine();
+        Appointment visit = given.inProgress(patient, doctor);
+        prescribe(visit, medicine, 2);
+        assertThat(records.findPrescriptions(visit.getId(), patient.getId()).get(0).getValidUntil())
+                .isEqualTo(LocalDate.now().plusDays(30));
+
+        setValidUntil(visit, LocalDate.now());
+        assertThat(pharmacy.findPrescribedQuantities(patient.getId())).as("последний день ещё действует").isNotEmpty();
+        setValidUntil(visit, LocalDate.now().minusDays(1));
+        assertThatThrownBy(() -> pharmacy.placeOrder(patient.getId(), Map.of(medicine.getId(), 1)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("действующего рецепта нет");
+    }
+
+    @Test
+    void simultaneousOrdersCannotExceedPrescription() throws Exception {
+        Medicine medicine = prescriptionMedicine();
+        prescribe(given.inProgress(patient, doctor), medicine, 2);
+        Runnable order = () -> pharmacy.placeOrder(patient.getId(), Map.of(medicine.getId(), 1));
+        assertThat(Parallel.countSuccessful(Collections.nCopies(6, order))).isEqualTo(2);
     }
 
     @Test
@@ -150,6 +215,22 @@ class ConsultationTest extends IntegrationTest {
         assertThat(chat.read(visit.getId(), doctor.getId(), 0L)).hasSize(2).noneMatch(ChatMessageDto::mine);
         chat.send(visit.getId(), patient.getId(), "Спасибо");
         assertThat(notifications.countUnread(doctor.getId())).isEqualTo(before + 2);
+    }
+
+    private Medicine prescriptionMedicine() {
+        return medicines.findAllByOrderByName().stream().filter(Medicine::isPrescriptionRequired).findFirst().orElseThrow();
+    }
+
+    private void prescribe(Appointment visit, Medicine medicine, int quantity) {
+        PrescriptionForm form = new PrescriptionForm();
+        form.setMedicineId(medicine.getId());
+        form.setQuantity(quantity);
+        form.setDosage("1 таблетка в день");
+        records.addPrescription(doctor.getId(), visit.getId(), form);
+    }
+
+    private void setValidUntil(Appointment visit, LocalDate date) {
+        jdbc.update("update prescriptions set valid_until = ? where appointment_id = ?", date, visit.getId());
     }
 
     private static MedicalRecordForm record(String diagnosis) {

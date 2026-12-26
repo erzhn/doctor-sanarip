@@ -8,8 +8,10 @@ import com.telemedicine.system.model.AppointmentStatus;
 import com.telemedicine.system.model.DoctorSlot;
 import com.telemedicine.system.model.Role;
 import com.telemedicine.system.repository.AppointmentRepository;
+import com.telemedicine.system.repository.DoctorSlotRepository;
 import com.telemedicine.system.security.UserPrincipal;
 import com.telemedicine.system.service.AppointmentService;
+import com.telemedicine.system.service.NotificationService;
 import com.telemedicine.system.service.SlotService;
 import com.telemedicine.system.service.UserService;
 import java.time.LocalDate;
@@ -17,15 +19,11 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,6 +38,12 @@ class BookingTest extends IntegrationTest {
     private UserService users;
     @Autowired
     private AppointmentRepository appointmentRepository;
+    @Autowired
+    private DoctorSlotRepository slotRepository;
+    @Autowired
+    private NotificationService notifications;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private UserPrincipal doctor;
     private UserPrincipal patient;
@@ -64,28 +68,12 @@ class BookingTest extends IntegrationTest {
     @Test
     void onlyOneOfManySimultaneousBookingsWins() throws Exception {
         DoctorSlot slot = given.slot(doctor, 1);
-        List<Callable<Boolean>> attempts = new ArrayList<>();
+        List<Runnable> attempts = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             UserPrincipal rival = given.user(Role.PATIENT);
-            attempts.add(() -> {
-                try {
-                    appointments.book(rival.getId(), slot.getId());
-                    return true;
-                } catch (BusinessException e) {
-                    return false;
-                }
-            });
+            attempts.add(() -> appointments.book(rival.getId(), slot.getId()));
         }
-        ExecutorService pool = Executors.newFixedThreadPool(attempts.size());
-        try {
-            int won = 0;
-            for (Future<Boolean> result : pool.invokeAll(attempts, 20, TimeUnit.SECONDS)) {
-                won += result.get() ? 1 : 0;
-            }
-            assertThat(won).isEqualTo(1);
-        } finally {
-            pool.shutdownNow();
-        }
+        assertThat(Parallel.countSuccessful(attempts)).isEqualTo(1);
     }
 
     @Test
@@ -126,6 +114,91 @@ class BookingTest extends IntegrationTest {
 
         assertThatThrownBy(() -> appointments.book(patient.getId(), sameTime.getId()))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("уже есть запись");
+    }
+
+    @Test
+    void partlyOverlappingVisitsAreRejectedAndAdjacentAreNot() {
+        LocalDateTime noon = LocalDate.now().plusDays(2).atTime(12, 0);
+        appointments.book(patient.getId(), given.slot(doctor, noon).getId());
+        UserPrincipal other = given.user(Role.DOCTOR);
+        DoctorSlot overlapping = given.slot(other, noon.plusMinutes(15));
+        DoctorSlot adjacent = given.slot(given.user(Role.DOCTOR), noon.plusMinutes(30));
+
+        assertThatThrownBy(() -> appointments.book(patient.getId(), overlapping.getId()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("пересекается");
+        assertThat(appointments.book(patient.getId(), adjacent.getId()).getStatus()).isEqualTo(AppointmentStatus.PENDING);
+    }
+
+    @Test
+    void patientCannotOverlapHimselfWithSimultaneousRequests() throws Exception {
+        LocalDateTime noon = LocalDate.now().plusDays(2).atTime(12, 0);
+        List<Runnable> attempts = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            DoctorSlot slot = given.slot(given.user(Role.DOCTOR), noon.plusMinutes(i));
+            attempts.add(() -> appointments.book(patient.getId(), slot.getId()));
+        }
+        assertThat(Parallel.countSuccessful(attempts)).isEqualTo(1);
+    }
+
+    @Test
+    void visitCanBeMovedToTimeOverlappingItsOldTime() {
+        LocalDateTime noon = LocalDate.now().plusDays(2).atTime(12, 0);
+        Appointment appointment = appointments.book(patient.getId(), given.slot(doctor, noon).getId());
+        appointments.reschedule(patient.getId(), appointment.getId(), given.slot(doctor, noon.plusMinutes(15)).getId());
+        assertThat(appointments.getForPatient(appointment.getId(), patient.getId()).getDateTime()).isEqualTo(noon.plusMinutes(15));
+    }
+
+    @Test
+    void visitCannotBeConfirmedAfterItsTime() {
+        Appointment appointment = given.booked(patient, doctor);
+        moveToPast(appointment);
+        assertThatThrownBy(() -> appointments.confirm(doctor.getId(), appointment.getId()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("уже прошло");
+    }
+
+    @Test
+    void unconfirmedVisitIsClosedAfterItsTime() {
+        Appointment forgotten = given.booked(patient, doctor);
+        Appointment confirmed = appointments.book(patient.getId(), given.slot(doctor, 4).getId());
+        appointments.confirm(doctor.getId(), confirmed.getId());
+        Appointment upcoming = appointments.book(patient.getId(), given.slot(doctor, 5).getId());
+        moveToPast(forgotten);
+        moveToPast(confirmed);
+
+        appointments.cancelExpired();
+
+        assertThat(statusOf(forgotten)).isEqualTo(AppointmentStatus.CANCELLED);
+        assertThat(statusOf(confirmed)).isEqualTo(AppointmentStatus.CONFIRMED);
+        assertThat(statusOf(upcoming)).isEqualTo(AppointmentStatus.PENDING);
+        assertThat(notifications.findLatest(patient.getId()).get(0).getTitle()).contains("не подтвердил");
+    }
+
+    @Test
+    void blockingDoctorCancelsUpcomingVisitsAndTellsPatients() {
+        Appointment pending = given.booked(patient, doctor);
+        Appointment confirmed = appointments.book(patient.getId(), given.slot(doctor, 4).getId());
+        appointments.confirm(doctor.getId(), confirmed.getId());
+        Appointment finished = given.inProgress(given.user(Role.PATIENT), doctor);
+        appointments.complete(doctor.getId(), finished.getId());
+        long before = notifications.countUnread(patient.getId());
+
+        assertThat(users.setEnabled(given.user(Role.ADMIN).getId(), doctor.getId(), false)).isEqualTo(2);
+
+        assertThat(statusOf(pending)).isEqualTo(AppointmentStatus.CANCELLED);
+        assertThat(statusOf(confirmed)).isEqualTo(AppointmentStatus.CANCELLED);
+        assertThat(appointmentRepository.findById(finished.getId()).orElseThrow().getStatus()).isEqualTo(AppointmentStatus.COMPLETED);
+        assertThat(notifications.countUnread(patient.getId())).isEqualTo(before + 2);
+    }
+
+    @Test
+    void visitCannotBeMovedWhileDoctorIsUnderReview() {
+        Appointment appointment = given.booked(patient, doctor);
+        DoctorSlot later = given.slot(doctor, 5);
+        jdbc.update("update doctors set approved = false where user_id = ?", doctor.getId());
+
+        assertThatThrownBy(() -> appointments.reschedule(patient.getId(), appointment.getId(), later.getId()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("не принимает новые записи");
+        assertThat(statusOf(appointment)).isEqualTo(AppointmentStatus.PENDING);
     }
 
     @Test
@@ -186,6 +259,27 @@ class BookingTest extends IntegrationTest {
     }
 
     @Test
+    void simultaneousPublishingNeverOverlaps() throws Exception {
+        List<Runnable> attempts = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            SlotForm form = new SlotForm();
+            form.setDate(LocalDate.now().plusDays(1));
+            form.setFrom(LocalTime.of(9, i * 5));
+            form.setTo(LocalTime.of(12, 0));
+            form.setDays(14);
+            attempts.add(() -> slots.publish(doctor.getId(), form));
+        }
+        Parallel.countSuccessful(attempts);
+
+        List<DoctorSlot> created = slotRepository.findByDoctorIdAndStartTimeAfterOrderByStartTime(
+                given.profileOf(doctor).getId(), LocalDateTime.now());
+        assertThat(created).isNotEmpty();
+        for (int i = 1; i < created.size(); i++) {
+            assertThat(created.get(i).getStartTime()).isAfterOrEqualTo(created.get(i - 1).getEndTime());
+        }
+    }
+
+    @Test
     void busySlotCannotBeDeletedAndFreeOneCan() {
         Appointment appointment = given.booked(patient, doctor);
         Long slotId = appointment.getSlot().getId();
@@ -194,5 +288,13 @@ class BookingTest extends IntegrationTest {
         appointments.cancelByDoctor(doctor.getId(), appointment.getId());
         slots.delete(doctor.getId(), slotId);
         assertThat(appointments.getForPatient(appointment.getId(), patient.getId()).getSlot()).isNull();
+    }
+
+    private AppointmentStatus statusOf(Appointment appointment) {
+        return appointments.getForPatient(appointment.getId(), patient.getId()).getStatus();
+    }
+
+    private void moveToPast(Appointment appointment) {
+        jdbc.update("update appointments set date_time = ? where id = ?", LocalDateTime.now().minusHours(1), appointment.getId());
     }
 }

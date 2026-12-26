@@ -10,6 +10,7 @@ import com.telemedicine.system.model.Role;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /** Модели REST API. Сущности наружу не отдаются, чтобы не раскрыть лишние поля. */
@@ -62,11 +63,13 @@ public final class ApiModels {
         }
     }
 
-    public record PrescriptionResponse(Long id, String medicine, String dosage, String instructions, LocalDateTime createdAt) {
+    /** @param remaining сколько упаковок из quantity ещё можно заказать до validUntil включительно */
+    public record PrescriptionResponse(Long id, String medicine, String dosage, String instructions,
+                                       int quantity, int remaining, LocalDate validUntil, LocalDateTime createdAt) {
 
         public static PrescriptionResponse of(Prescription p) {
             return new PrescriptionResponse(p.getId(), p.getMedicine().getName(), p.getDosage(), p.getInstructions(),
-                    p.getCreatedAt());
+                    p.getQuantity(), p.getRemaining(), p.getValidUntil(), p.getCreatedAt());
         }
     }
 }
