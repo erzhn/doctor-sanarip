@@ -7,6 +7,18 @@
 <span th:fragment="stars(value)" class="stars" role="img" th:attr="aria-label=|Оценка ${value} из 5|"
       th:text="${#strings.repeat('★', T(java.lang.Math).round(value.doubleValue())) + #strings.repeat('☆', 5 - T(java.lang.Math).round(value.doubleValue()))}"></span>
 
+<!-- Стоимость приёма. У нового врача она 0, пока он не заполнит профиль -->
+<th:block th:fragment="price(doctor)" th:text="${doctor.priceSpecified ? #numbers.formatDecimal(doctor.consultationPrice, 1, 'NONE', 2, 'COMMA') + ' сом' : 'Цена не указана'}"></th:block>
+
+<!-- Переход по страницам списка. path: адрес страницы, q: текст поиска, который нужно сохранить, или null -->
+<nav th:fragment="pager(list, path, q)" class="row row--between" aria-label="Страницы списка" th:if="${list.totalPages > 1}">
+    <a class="btn btn--sm btn--ghost" rel="prev" th:if="${list.hasPrevious()}"
+       th:href="${#strings.isEmpty(q)} ? @{${path}(page=${list.number})} : @{${path}(q=${q},page=${list.number})}">Назад</a>
+    <span class="muted small" th:text="|Страница ${list.number + 1} из ${list.totalPages}|"></span>
+    <a class="btn btn--sm btn--ghost" rel="next" th:if="${list.hasNext()}"
+       th:href="${#strings.isEmpty(q)} ? @{${path}(page=${list.number + 2})} : @{${path}(q=${q},page=${list.number + 2})}">Вперёд</a>
+</nav>
+
 <p th:fragment="prescriptionTerm(p)" class="muted small">
     <span th:text="|Упаковок: ${p.quantity}.|"></span>
     <span th:unless="${p.medicine.prescriptionRequired}">Продаётся без рецепта.</span>

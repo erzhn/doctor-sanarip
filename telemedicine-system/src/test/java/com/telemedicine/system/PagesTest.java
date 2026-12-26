@@ -2,20 +2,27 @@ package com.telemedicine.system;
 
 import com.telemedicine.system.dto.MedicalRecordForm;
 import com.telemedicine.system.dto.PrescriptionForm;
+import com.telemedicine.system.dto.UserForm;
 import com.telemedicine.system.model.Appointment;
 import com.telemedicine.system.model.Medicine;
 import com.telemedicine.system.model.Role;
 import com.telemedicine.system.security.UserPrincipal;
 import com.telemedicine.system.service.AppointmentService;
+import com.telemedicine.system.service.DoctorService;
 import com.telemedicine.system.service.MedicalRecordService;
+import com.telemedicine.system.service.Pages;
 import com.telemedicine.system.service.PharmacyService;
+import com.telemedicine.system.service.UserService;
+import jakarta.servlet.RequestDispatcher;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
@@ -37,6 +44,10 @@ class PagesTest extends IntegrationTest {
     private MedicalRecordService records;
     @Autowired
     private PharmacyService pharmacy;
+    @Autowired
+    private DoctorService doctors;
+    @Autowired
+    private UserService userService;
     @Autowired
     private JdbcTemplate jdbc;
 
@@ -130,7 +141,7 @@ class PagesTest extends IntegrationTest {
         mvc.perform(get("/patient/cart").session(session).with(user(patient)))
                 .andExpect(content().string(containsString("Оформить заказ")));
         mvc.perform(post("/patient/orders").session(session).with(user(patient)).with(csrf())).andExpect(redirectedUrl("/patient/orders"));
-        assertThat(pharmacy.findOrders(patient.getId())).hasSize(1);
+        assertThat(pharmacy.findOrders(patient.getId(), 1)).hasSize(1);
     }
 
     @Test
@@ -146,7 +157,7 @@ class PagesTest extends IntegrationTest {
             }
         };
         Parallel.countSuccessful(Collections.nCopies(4, click));
-        assertThat(pharmacy.findOrders(patient.getId())).hasSize(1);
+        assertThat(pharmacy.findOrders(patient.getId(), 1)).hasSize(1);
     }
 
     @Test
@@ -178,6 +189,71 @@ class PagesTest extends IntegrationTest {
                 .andExpect(content().string(containsString("Начать её можно с")));
         jdbc.update("update appointments set date_time = ? where id = ?", LocalDateTime.now().plusMinutes(10), later.getId());
         open(other, "/doctor/consultation/" + later.getId(), "Начать консультацию");
+    }
+
+    @Test
+    void ordersAreSplitIntoPages() throws Exception {
+        Long medicine = pharmacy.findCatalog().stream().filter(m -> !m.isPrescriptionRequired()).findFirst().orElseThrow().getId();
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i <= Pages.SIZE; i++) {
+            ids.add(pharmacy.placeOrder(patient.getId(), Map.of(medicine, 1)).getId());
+        }
+        String oldest = "Заказ №" + ids.get(0) + "<";
+        String newest = "Заказ №" + ids.get(Pages.SIZE) + "<";
+        mvc.perform(get("/patient/orders").with(user(patient)))
+                .andExpect(content().string(containsString(newest))).andExpect(content().string(not(containsString(oldest))))
+                .andExpect(content().string(containsString("href=\"/patient/orders?page=2\"")));
+        for (String page : List.of("2", "99", "2147483647")) {
+            mvc.perform(get("/patient/orders").param("page", page).with(user(patient))).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Страница 2 из 2")))
+                    .andExpect(content().string(containsString(oldest))).andExpect(content().string(not(containsString(newest))));
+        }
+        open(patient, "/patient/orders?page=-5", newest);
+        open(given.user(Role.ADMIN), "/admin/orders", newest);
+    }
+
+    @Test
+    void usersAreSplitIntoPagesAndWaitingDoctorsComeFirst() throws Exception {
+        UserPrincipal admin = given.user(Role.ADMIN);
+        UserForm form = given.form(Role.DOCTOR);
+        form.setFullName("Ожидающий Врач");
+        userService.create(form, false);
+        for (int i = 0; i <= Pages.SIZE; i++) {
+            given.user(Role.PATIENT);
+        }
+        open(admin, "/admin/users", form.getUsername());
+        open(admin, "/admin/users?q=ОЖИДАЮЩИЙ", form.getUsername());
+        open(admin, "/admin/users?q=" + form.getUsername().toUpperCase(), "Ожидающий Врач");
+        open(admin, "/admin/users?q=нет-такого", "Никого не нашли");
+        mvc.perform(get("/admin/users").param("q", "тестовый").with(user(admin)))
+                .andExpect(content().string(containsString("q=%D1%82%D0%B5%D1%81%D1%82%D0%BE%D0%B2%D1%8B%D0%B9&amp;page=2")));
+
+        // После действия администратор остаётся на той же странице списка
+        mvc.perform(post("/admin/users/" + patient.getId() + "/enabled").param("value", "false").with(user(admin)).with(csrf())
+                .header("Referer", "http://localhost/admin/users?q=a&page=2")).andExpect(redirectedUrl("/admin/users?q=a&page=2"));
+    }
+
+    @Test
+    void doctorWithoutPriceIsNotShownAsFreeOrCheapest() throws Exception {
+        jdbc.update("update doctors set consultation_price = 700 where user_id = ?", doctor.getId());
+        UserPrincipal newcomer = given.user(Role.DOCTOR);
+        given.slot(newcomer, 1);
+        Long id = given.profileOf(newcomer).getId();
+        for (String url : List.of("/patient/doctors", "/patient/doctor/" + id, "/patient/book-appointment/" + id)) {
+            mvc.perform(get(url).with(user(patient))).andExpect(content().string(containsString("Цена не указана")))
+                    .andExpect(content().string(not(containsString(">0,00 сом"))));
+        }
+        assertThat(doctors.search("", null, null, "price")).extracting(d -> d.getUser().getId())
+                .containsSubsequence(doctor.getId(), newcomer.getId());
+        open(newcomer, "/doctor/dashboard", "Укажите стоимость приёма");
+    }
+
+    @Test
+    void errorPageMentionsLogOnlyForServerErrors() throws Exception {
+        mvc.perform(get("/error").accept(MediaType.TEXT_HTML).requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 400))
+                .andExpect(content().string(containsString("Проверьте адрес"))).andExpect(content().string(not(containsString("журнал"))));
+        mvc.perform(get("/error").accept(MediaType.TEXT_HTML).requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 500))
+                .andExpect(content().string(containsString("журнал")));
     }
 
     private void open(UserPrincipal who, String url, String expected) throws Exception {

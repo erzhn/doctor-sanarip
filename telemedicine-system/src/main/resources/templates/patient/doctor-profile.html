@@ -15,7 +15,7 @@
             <p class="pre" th:if="${!#strings.isEmpty(doctor.bio)}" th:text="${doctor.bio}"></p>
             <dl class="facts">
                 <dt>Стаж, лет</dt><dd th:text="${doctor.yearsExperience}"></dd>
-                <dt>Приём</dt><dd th:text="${#numbers.formatDecimal(doctor.consultationPrice, 1, 'NONE', 2, 'COMMA') + ' сом'}"></dd>
+                <dt>Приём</dt><dd><th:block th:replace="~{fragments/parts :: price(${doctor})}"/></dd>
                 <dt>Языки</dt><dd th:text="${doctor.languages}"></dd>
                 <dt>Рейтинг</dt>
                 <dd th:if="${doctor.totalReviews > 0}"><span th:replace="~{fragments/parts :: stars(${doctor.rating})}"></span> <span th:text="${doctor.rating}"></span></dd>

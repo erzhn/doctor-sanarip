@@ -30,6 +30,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BookingTest extends IntegrationTest {
 
+    private static final int MAX_OPEN = 5;
+
     @Autowired
     private AppointmentService appointments;
     @Autowired
@@ -138,6 +140,34 @@ class BookingTest extends IntegrationTest {
             attempts.add(() -> appointments.book(patient.getId(), slot.getId()));
         }
         assertThat(Parallel.countSuccessful(attempts)).isEqualTo(1);
+    }
+
+    @Test
+    void patientCannotTakeWholeSchedule() {
+        List<Appointment> open = new ArrayList<>();
+        for (int day = 1; day <= MAX_OPEN; day++) {
+            open.add(appointments.book(patient.getId(), given.slot(doctor, day).getId()));
+        }
+        Long extra = given.slot(doctor, MAX_OPEN + 1).getId();
+        assertThatThrownBy(() -> appointments.book(patient.getId(), extra))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("не больше " + MAX_OPEN);
+        appointments.reschedule(patient.getId(), open.get(4).getId(), extra);
+
+        // Место освобождает и отмена, и приём, время которого прошло: иначе неявка врача мешала бы записаться
+        appointments.cancelByPatient(patient.getId(), open.get(4).getId());
+        appointments.book(patient.getId(), given.slot(doctor, MAX_OPEN + 2).getId());
+        moveToPast(open.get(0));
+        appointments.book(patient.getId(), given.slot(doctor, MAX_OPEN + 3).getId());
+    }
+
+    @Test
+    void simultaneousRequestsCannotExceedLimit() throws Exception {
+        List<Runnable> attempts = new ArrayList<>();
+        for (int day = 1; day <= MAX_OPEN + 3; day++) {
+            Long slotId = given.slot(doctor, day).getId();
+            attempts.add(() -> appointments.book(patient.getId(), slotId));
+        }
+        assertThat(Parallel.countSuccessful(attempts)).isEqualTo(MAX_OPEN);
     }
 
     @Test

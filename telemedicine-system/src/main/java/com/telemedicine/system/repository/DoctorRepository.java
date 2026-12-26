@@ -3,6 +3,7 @@ package com.telemedicine.system.repository;
 import com.telemedicine.system.model.Doctor;
 import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Sort;
@@ -30,7 +31,7 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
     Optional<Doctor> findByIdForShare(Long id);
 
     @EntityGraph(attributePaths = {"user", "specialty"})
-    List<Doctor> findAllByOrderById();
+    List<Doctor> findByUserIdIn(Collection<Long> userIds);
 
     boolean existsBySpecialtyId(Long specialtyId);
 

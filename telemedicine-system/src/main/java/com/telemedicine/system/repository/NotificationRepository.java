@@ -18,4 +18,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query("update Notification n set n.read = true where n.user.id = :userId and n.read = false")
     void markAllRead(Long userId);
+
+    @Modifying
+    @Query("delete from Notification n where n.user.id = :userId")
+    void deleteByUserId(Long userId);
 }

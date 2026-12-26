@@ -29,6 +29,7 @@
                 <input type="number" th:field="*{yearsExperience}" min="0" max="70" required>
                 <span class="field-error" th:if="${#fields.hasErrors('yearsExperience')}" th:errors="*{yearsExperience}"></span></label><label class="field"><span>Стоимость приёма, сом</span>
                 <input type="number" th:field="*{consultationPrice}" min="0" step="0.01" required>
+                <small>Пока здесь 0, пациенты видят «Цена не указана».</small>
                 <span class="field-error" th:if="${#fields.hasErrors('consultationPrice')}" th:errors="*{consultationPrice}"></span></label>
                 </div>
                 <label class="field"><span>Языки приёма</span>

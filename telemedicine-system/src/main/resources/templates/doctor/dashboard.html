@@ -10,6 +10,7 @@
         <a class="btn btn--ghost" th:href="@{/doctor/slots}">Расписание</a>
     </div>
     <p class="alert alert--warning" th:unless="${doctor.approved}">Администратор ещё не проверил ваш профиль, поэтому пациенты вас не видят. Расписание можно заполнить уже сейчас.</p>
+    <p class="alert alert--warning" th:if="${doctor.approved and !doctor.priceSpecified}">Пациенты видят «Цена не указана». Укажите стоимость приёма <a th:href="@{/profile}">в профиле</a>.</p>
     <div class="stats">
         <div class="stat"><strong th:text="${waiting}"></strong><span>ждут подтверждения</span></div>
         <div class="stat"><strong th:text="${confirmed}"></strong><span>подтверждено</span></div>

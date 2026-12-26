@@ -3,7 +3,7 @@
 <body>
 <div id="content" th:remove="tag">
     <div class="page-head"><h1>Заказы лекарств</h1></div>
-    <p class="card empty" th:if="${#lists.isEmpty(orders)}">Заказов пока нет.</p>
+    <p class="card empty" th:if="${orders.empty}">Заказов пока нет.</p>
     <section class="card" th:each="o : ${orders}">
         <p class="muted" th:text="${o.patient.fullName}"></p>
         <div class="row row--between">
@@ -24,6 +24,7 @@
             <form th:action="@{/admin/orders/{id}/cancel(id=${o.id})}" method="post" data-confirm="Отменить заказ?"><button class="btn btn--sm btn--danger" type="submit">Отменить</button></form>
         </div>
     </section>
+    <th:block th:replace="~{fragments/parts :: pager(${orders}, '/admin/orders', null)}"/>
 </div>
 </body>
 </html>

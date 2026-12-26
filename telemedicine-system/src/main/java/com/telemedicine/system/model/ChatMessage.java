@@ -1,5 +1,6 @@
 package com.telemedicine.system.model;
 
+import com.telemedicine.system.security.EncryptedStringConverter;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -25,6 +26,8 @@ public class ChatMessage {
     @JoinColumn(name = "sender_id", nullable = false)
     private User sender;
 
+    /** В базе хранится зашифрованным. */
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(nullable = false, columnDefinition = "TEXT")
     private String message;
 
