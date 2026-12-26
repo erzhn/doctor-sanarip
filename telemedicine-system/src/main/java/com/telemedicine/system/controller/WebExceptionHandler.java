@@ -1,16 +1,17 @@
 package com.telemedicine.system.controller;
 
 import com.telemedicine.system.exception.BusinessException;
+import com.telemedicine.system.exception.DatabaseConnection;
 import com.telemedicine.system.exception.NotFoundException;
 import com.telemedicine.system.security.UserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -39,9 +40,13 @@ public class WebExceptionHandler {
         return redirectBack("Не удалось сохранить: данные противоречат уже существующим", request);
     }
 
-    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+    /** Остальные ошибки базы возвращаются обратно: для них есть общая страница сбоя. */
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
-    public String databaseUnavailable(HttpServletRequest request, Model model) {
+    public String databaseUnavailable(RuntimeException e, HttpServletRequest request, Model model) {
+        if (!DatabaseConnection.isLost(e)) {
+            throw e;
+        }
         log.error("База данных недоступна: {} {}", request.getMethod(), request.getRequestURI());
         model.addAttribute("status", HttpStatus.SERVICE_UNAVAILABLE.value());
         return "error";

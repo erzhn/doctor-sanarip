@@ -1,5 +1,6 @@
 package com.telemedicine.system.config;
 
+import com.telemedicine.system.exception.DatabaseConnection;
 import com.telemedicine.system.security.JwtService;
 import com.telemedicine.system.security.TooManyAttemptsException;
 import jakarta.servlet.FilterChain;
@@ -14,7 +15,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -35,7 +36,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
-import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionException;
 
 @Configuration
 @EnableMethodSecurity
@@ -129,7 +130,10 @@ public class SecurityConfig {
             throws IOException, ServletException {
         try {
             chain.doFilter(request, response);
-        } catch (CannotCreateTransactionException | DataAccessResourceFailureException e) {
+        } catch (DataAccessException | TransactionException e) {
+            if (!DatabaseConnection.isLost(e)) {
+                throw e;
+            }
             writeProblem((HttpServletResponse) response, HttpStatus.SERVICE_UNAVAILABLE,
                     "Сервис временно недоступен, повторите запрос позже");
         }

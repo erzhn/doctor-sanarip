@@ -1,17 +1,18 @@
 package com.telemedicine.system.controller.api;
 
 import com.telemedicine.system.exception.BusinessException;
+import com.telemedicine.system.exception.DatabaseConnection;
 import com.telemedicine.system.exception.NotFoundException;
 import com.telemedicine.system.security.TooManyAttemptsException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -45,9 +46,11 @@ public class ApiExceptionHandler {
     }
 
     /** При входе недоступность базы приходит как InternalAuthenticationServiceException, это не ошибка пароля. */
-    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class,
-            InternalAuthenticationServiceException.class})
-    public ProblemDetail databaseUnavailable() {
+    @ExceptionHandler({DataAccessException.class, TransactionException.class, InternalAuthenticationServiceException.class})
+    public ProblemDetail databaseUnavailable(RuntimeException e) {
+        if (!(e instanceof InternalAuthenticationServiceException) && !DatabaseConnection.isLost(e)) {
+            throw e;
+        }
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Сервис временно недоступен, повторите запрос позже");
     }
 

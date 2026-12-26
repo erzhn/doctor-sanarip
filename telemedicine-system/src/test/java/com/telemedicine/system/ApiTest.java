@@ -12,9 +12,13 @@ import com.telemedicine.system.service.UserDeletionService;
 import com.telemedicine.system.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.InvalidDataAccessResourceUsageException;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -25,6 +29,23 @@ class ApiTest extends IntegrationTest {
     private UserService users;
     @Autowired
     private UserDeletionService deletion;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void otherDatabaseErrorIsNotCalledUnavailability() throws Exception {
+        UserPrincipal patient = given.user(Role.PATIENT);
+        String token = login(patient);
+        jdbc.execute("alter table prescriptions rename to prescriptions_hidden");
+        try {
+            assertThatThrownBy(() -> mvc.perform(get("/patient/prescriptions").with(user(patient))))
+                    .hasCauseInstanceOf(InvalidDataAccessResourceUsageException.class);
+            assertThatThrownBy(() -> mvc.perform(get("/api/prescriptions").header("Authorization", token)))
+                    .hasCauseInstanceOf(InvalidDataAccessResourceUsageException.class);
+        } finally {
+            jdbc.execute("alter table prescriptions_hidden rename to prescriptions");
+        }
+    }
 
     @Test
     void patientBooksThroughApi() throws Exception {

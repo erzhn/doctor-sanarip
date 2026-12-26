@@ -104,7 +104,7 @@ flowchart LR
 | `security` | вход, токены, шифрование |
 | `config` | настройки безопасности и Swagger, часовой пояс, начальные данные |
 | `migration` | миграции Flyway на Java |
-| `exception` | `BusinessException`, `NotFoundException` |
+| `exception` | `BusinessException`, `NotFoundException`, признак потери связи с базой |
 
 Ресурсы лежат в `telemedicine-system/src/main/resources`:
 
@@ -262,7 +262,7 @@ stateDiagram-v2
 
 ### Если база недоступна во время работы
 
-Сайт показывает страницу «Сервис временно недоступен» с кодом 503, API отвечает 503 в формате `application/problem+json`. Соединения ждут 5 секунд: `spring.datasource.hikari.connection-timeout`. Страница сбоя к базе не обращается (`WebConfig`).
+Сайт показывает страницу «Сервис временно недоступен» с кодом 503, API отвечает 503 в формате `application/problem+json`. Так же они отвечают, если связь оборвалась посреди запроса: её распознаёт `DatabaseConnection`. Соединения ждут 5 секунд: `spring.datasource.hikari.connection-timeout`. Страница сбоя к базе не обращается (`WebConfig`).
 
 ### Если приложение не запускается
 
@@ -320,7 +320,7 @@ Invoke-RestMethod http://localhost:8080/api/appointments -Headers @{ Authorizati
 | `MigrationTest` | обновление базы с данными прежней версии |
 | `StartupTest` | часовой пояс, пароль первого администратора |
 | `LoginAttemptsTest` | лимит попыток входа |
-| `DatabaseDownTest` | ответы сайта и API, когда база остановлена |
+| `DatabaseDownTest` | ответы сайта и API, когда база остановлена или связь оборвалась посреди запроса |
 
 `IntegrationTest` запускает приложение и временную базу, `Fixtures` создаёт новых пользователей и слоты для каждого теста, `Parallel` запускает действия одновременно.
 
