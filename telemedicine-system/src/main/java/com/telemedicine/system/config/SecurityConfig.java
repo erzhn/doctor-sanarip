@@ -1,16 +1,24 @@
 package com.telemedicine.system.config;
 
 import com.telemedicine.system.security.JwtService;
+import com.telemedicine.system.security.TooManyAttemptsException;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -20,10 +28,14 @@ import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 @Configuration
 @EnableMethodSecurity
@@ -44,6 +56,7 @@ public class SecurityConfig {
 
         return http
                 .securityMatcher("/api/**")
+                .addFilterBefore(SecurityConfig::reportDatabaseFailure, BearerTokenAuthenticationFilter.class)
                 // Токен передаётся в заголовке, браузер сам его не подставит, поэтому CSRF здесь невозможен
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -70,7 +83,8 @@ public class SecurityConfig {
                         .requestMatchers("/patient/**").hasRole("PATIENT")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
-                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/home", true))
+                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/home", true)
+                        .failureHandler(loginFailureHandler()))
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
                 .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(CSP)))
                 // Число сессий не ограничено, но реестр позволяет завершить их при блокировке
@@ -99,6 +113,26 @@ public class SecurityConfig {
     @Bean
     AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
         return configuration.getAuthenticationManager();
+    }
+
+    private static AuthenticationFailureHandler loginFailureHandler() {
+        ExceptionMappingAuthenticationFailureHandler handler = new ExceptionMappingAuthenticationFailureHandler();
+        handler.setDefaultFailureUrl("/login?error");
+        handler.setExceptionMappings(Map.of(
+                TooManyAttemptsException.class.getName(), "/login?blocked",
+                InternalAuthenticationServiceException.class.getName(), "/login?unavailable"));
+        return handler;
+    }
+
+    /** Токен проверяется раньше контроллеров, поэтому сбой базы здесь не попадает в ApiExceptionHandler. */
+    private static void reportDatabaseFailure(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        try {
+            chain.doFilter(request, response);
+        } catch (CannotCreateTransactionException | DataAccessResourceFailureException e) {
+            writeProblem((HttpServletResponse) response, HttpStatus.SERVICE_UNAVAILABLE,
+                    "Сервис временно недоступен, повторите запрос позже");
+        }
     }
 
     private static void writeProblem(HttpServletResponse response, HttpStatus status, String detail) throws IOException {

@@ -3,20 +3,25 @@ package com.telemedicine.system;
 import com.telemedicine.system.dto.MedicalRecordForm;
 import com.telemedicine.system.dto.PrescriptionForm;
 import com.telemedicine.system.model.Appointment;
+import com.telemedicine.system.model.Medicine;
 import com.telemedicine.system.model.Role;
 import com.telemedicine.system.security.UserPrincipal;
 import com.telemedicine.system.service.AppointmentService;
 import com.telemedicine.system.service.MedicalRecordService;
 import com.telemedicine.system.service.PharmacyService;
+import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,6 +37,8 @@ class PagesTest extends IntegrationTest {
     private MedicalRecordService records;
     @Autowired
     private PharmacyService pharmacy;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private UserPrincipal doctor;
     private UserPrincipal patient;
@@ -124,6 +131,53 @@ class PagesTest extends IntegrationTest {
                 .andExpect(content().string(containsString("Оформить заказ")));
         mvc.perform(post("/patient/orders").session(session).with(user(patient)).with(csrf())).andExpect(redirectedUrl("/patient/orders"));
         assertThat(pharmacy.findOrders(patient.getId())).hasSize(1);
+    }
+
+    @Test
+    void doubleClickCreatesOneOrder() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String medicine = pharmacy.findCatalog().stream().filter(m -> !m.isPrescriptionRequired()).findFirst().orElseThrow().getId().toString();
+        mvc.perform(post("/patient/cart/add").session(session).with(user(patient)).with(csrf()).param("medicineId", medicine));
+        Runnable click = () -> {
+            try {
+                mvc.perform(post("/patient/orders").session(session).with(user(patient)).with(csrf()));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        Parallel.countSuccessful(Collections.nCopies(4, click));
+        assertThat(pharmacy.findOrders(patient.getId())).hasSize(1);
+    }
+
+    @Test
+    void cartIsKeptWhenOrderIsRejected() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        Medicine medicine = pharmacy.findCatalog().stream().filter(Medicine::isPrescriptionRequired).findFirst().orElseThrow();
+        PrescriptionForm prescription = new PrescriptionForm();
+        prescription.setMedicineId(medicine.getId());
+        prescription.setDosage("1 раз в день");
+        records.addPrescription(doctor.getId(), visit.getId(), prescription);
+        mvc.perform(post("/patient/cart/add").session(session).with(user(patient)).with(csrf()).param("medicineId", medicine.getId().toString()))
+                .andExpect(redirectedUrl("/patient/pharmacy"));
+        // Пока лекарство лежало в корзине, его заказали из другого браузера
+        pharmacy.placeOrder(patient.getId(), pharmacy.findPrescribedQuantities(patient.getId()));
+
+        mvc.perform(post("/patient/orders").session(session).with(user(patient)).with(csrf()))
+                .andExpect(flash().attribute("flashError", containsString("уже использован")));
+        mvc.perform(get("/patient/cart").session(session).with(user(patient)))
+                .andExpect(content().string(containsString(medicine.getName())));
+    }
+
+    @Test
+    void startButtonAppearsShortlyBeforeVisit() throws Exception {
+        UserPrincipal other = given.user(Role.DOCTOR);
+        Appointment later = given.booked(patient, other);
+        appointments.confirm(other.getId(), later.getId());
+        mvc.perform(get("/doctor/consultation/" + later.getId()).with(user(other)))
+                .andExpect(content().string(not(containsString("Начать консультацию"))))
+                .andExpect(content().string(containsString("Начать её можно с")));
+        jdbc.update("update appointments set date_time = ? where id = ?", LocalDateTime.now().plusMinutes(10), later.getId());
+        open(other, "/doctor/consultation/" + later.getId(), "Начать консультацию");
     }
 
     private void open(UserPrincipal who, String url, String expected) throws Exception {

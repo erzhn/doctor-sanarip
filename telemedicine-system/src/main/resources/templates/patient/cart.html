@@ -15,7 +15,7 @@
                         <td>
                             <form th:action="@{/patient/cart/update}" method="post">
                                 <input type="hidden" name="medicineId" th:value="${line.medicine.id}">
-                                <input class="input-sm" type="number" name="quantity" min="1" th:max="${maxQuantity}" th:value="${line.quantity}" required th:attr="aria-label=|Количество: ${line.medicine.name}|">
+                                <input class="input-sm" type="number" name="quantity" min="1" th:max="${line.maxQuantity}" th:value="${line.quantity}" required th:attr="aria-label=|Количество: ${line.medicine.name}|">
                                 <button class="btn btn--sm btn--ghost" type="submit">Обновить</button>
                             </form>
                         </td>

@@ -1,12 +1,14 @@
 package com.telemedicine.system.repository;
 
 import com.telemedicine.system.model.Doctor;
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface DoctorRepository extends JpaRepository<Doctor, Long> {
@@ -16,6 +18,16 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
     @EntityGraph(attributePaths = {"user", "specialty"})
     Optional<Doctor> findByIdAndApprovedTrueAndUserEnabledTrue(Long id);
+
+    /** Блокирует врача до конца транзакции: для изменения расписания и блокировки учётной записи. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from Doctor d where d.user.id = :userId")
+    Optional<Doctor> findByUserIdForUpdate(Long userId);
+
+    /** Не даёт изменить врача, пока к нему записываются. Сами записи друг другу не мешают. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select d from Doctor d where d.id = :id")
+    Optional<Doctor> findByIdForShare(Long id);
 
     @EntityGraph(attributePaths = {"user", "specialty"})
     List<Doctor> findAllByOrderById();

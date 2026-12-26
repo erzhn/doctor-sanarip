@@ -13,6 +13,7 @@
                     <h3 th:text="${p.medicine.name}"></h3>
                     <p th:text="${p.dosage}"></p>
                     <p class="muted" th:if="${!#strings.isEmpty(p.instructions)}" th:text="${p.instructions}"></p>
+                    <p th:replace="~{fragments/parts :: prescriptionTerm(${p})}"></p>
                     <p class="small" th:if="${diagnoses.containsKey(p.appointment.id)}">Диагноз: <span th:text="${diagnoses.get(p.appointment.id)}"></span></p>
                     <p class="muted small"><a th:href="@{/patient/appointments/{id}(id=${p.appointment.id})}" th:text="${p.appointment.doctor.user.fullName}"></a>, <time th:text="${#temporals.format(p.createdAt, 'dd.MM.yyyy HH:mm')}"></time></p>
                 </li>

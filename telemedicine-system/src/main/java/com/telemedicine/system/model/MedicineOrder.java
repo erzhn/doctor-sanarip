@@ -46,8 +46,9 @@ public class MedicineOrder {
         createdAt = LocalDateTime.now();
     }
 
-    public void addItem(Medicine medicine, int quantity) {
-        OrderItem item = new OrderItem(this, medicine, quantity);
+    /** @param prescription рецепт или null, если лекарство продаётся без него */
+    public void addItem(Medicine medicine, int quantity, Prescription prescription) {
+        OrderItem item = new OrderItem(this, medicine, quantity, prescription);
         items.add(item);
         total = total.add(item.getSum());
     }

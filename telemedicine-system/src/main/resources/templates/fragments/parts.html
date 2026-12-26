@@ -7,6 +7,15 @@
 <span th:fragment="stars(value)" class="stars" role="img" th:attr="aria-label=|Оценка ${value} из 5|"
       th:text="${#strings.repeat('★', T(java.lang.Math).round(value.doubleValue())) + #strings.repeat('☆', 5 - T(java.lang.Math).round(value.doubleValue()))}"></span>
 
+<p th:fragment="prescriptionTerm(p)" class="muted small">
+    <span th:text="|Упаковок: ${p.quantity}.|"></span>
+    <span th:unless="${p.medicine.prescriptionRequired}">Продаётся без рецепта.</span>
+    <th:block th:if="${p.medicine.prescriptionRequired}">
+        <span th:text="|Осталось заказать: ${p.remaining}.|"></span>
+        <span th:text="|${p.expired ? 'Срок истёк, действовал до' : 'Действует до'} ${#temporals.format(p.validUntil, 'dd.MM.yyyy')}.|"></span>
+    </th:block>
+</p>
+
 <!-- Столбики по месяцам: координаты считает MonthlyChart -->
 <th:block th:fragment="chart(data)">
     <svg class="chart" viewBox="0 0 360 145" role="img" aria-label="Число консультаций по месяцам">

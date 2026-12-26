@@ -36,7 +36,8 @@ public class SlotService {
     /** Делит рабочее время на слоты. Прошедшие и пересекающиеся с уже созданными пропускает. */
     @Transactional
     public int publish(Long doctorUserId, SlotForm form) {
-        Doctor doctor = doctorService.getByUserId(doctorUserId);
+        // Без блокировки два одновременных запроса не увидят слоты друг друга и создадут пересечения
+        Doctor doctor = doctorService.getForUpdate(doctorUserId);
         Duration step = Duration.ofMinutes(form.getDurationMinutes());
         LocalDateTime now = LocalDateTime.now();
         int created = 0;

@@ -22,6 +22,7 @@
             <form class="form" th:action="@{/profile/doctor}" th:object="${doctorForm}" method="post">
                 <label class="field"><span>Специальность</span>
                     <select th:field="*{specialtyId}" required><option th:each="s : ${specialties}" th:value="${s.id}" th:text="${s.name}"></option></select>
+                    <small>Новую специальность проверит администратор. До этого к вам нельзя записаться.</small>
                     <span class="field-error" th:if="${#fields.hasErrors('specialtyId')}" th:errors="*{specialtyId}"></span></label>
                 <div class="fields">
                 <label class="field"><span>Стаж, лет</span>

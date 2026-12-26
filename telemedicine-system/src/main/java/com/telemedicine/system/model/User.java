@@ -39,6 +39,10 @@ public class User {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    /** Номер из токена API должен совпадать с этим: увеличение отзывает все выданные токены. */
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

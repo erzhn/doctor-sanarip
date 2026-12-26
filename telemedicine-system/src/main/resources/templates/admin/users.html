@@ -22,12 +22,15 @@
                     <td>
                         <span class="muted small" th:if="${self}">Это вы</span>
                         <div class="row" th:unless="${self}">
-                            <form th:if="${doctor != null and !doctor.approved}" th:action="@{/admin/users/{id}/approve(id=${u.id})}" method="post"><button class="btn btn--sm" type="submit">Подтвердить врача</button></form>
+                            <form th:if="${doctor != null and !doctor.approved}" th:action="@{/admin/users/{id}/approve(id=${u.id})}" method="post">
+                                <input type="hidden" name="specialtyId" th:value="${doctor.specialty.id}">
+                                <button class="btn btn--sm" type="submit">Подтвердить врача</button>
+                            </form>
                             <form th:if="${u.role.name() != 'DOCTOR'}" th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post" data-confirm="Изменить роль пользователя?">
                                 <input type="hidden" name="role" th:value="${u.role.name() == 'ADMIN' ? 'PATIENT' : 'ADMIN'}">
                                 <button class="btn btn--sm btn--ghost" type="submit" th:text="${u.role.name() == 'ADMIN' ? 'Сделать пациентом' : 'Сделать администратором'}"></button>
                             </form>
-                            <form th:action="@{/admin/users/{id}/enabled(id=${u.id})}" method="post" th:attr="data-confirm=${u.enabled ? 'Заблокировать пользователя? Его сессия завершится.' : null}">
+                            <form th:action="@{/admin/users/{id}/enabled(id=${u.id})}" method="post" th:attr="data-confirm=${!u.enabled ? null : (doctor != null ? 'Заблокировать врача? Он выйдет из системы, а его приёмы, которые ещё не начались, отменятся.' : 'Заблокировать пользователя? Его сессия завершится.')}">
                                 <input type="hidden" name="value" th:value="${!u.enabled}">
                                 <button class="btn btn--sm" th:classappend="${u.enabled} ? 'btn--danger' : 'btn--ghost'" type="submit" th:text="${u.enabled ? 'Заблокировать' : 'Разблокировать'}"></button>
                             </form>

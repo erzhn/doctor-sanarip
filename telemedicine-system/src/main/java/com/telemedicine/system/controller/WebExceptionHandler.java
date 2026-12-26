@@ -6,10 +6,12 @@ import com.telemedicine.system.security.UserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -36,6 +38,14 @@ public class WebExceptionHandler {
         // Текст исключения содержит значения полей, поэтому в лог идёт только место
         log.warn("Нарушено ограничение БД: {} {}", request.getMethod(), request.getRequestURI());
         return redirectBack("Не удалось сохранить: данные противоречат уже существующим", request);
+    }
+
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public String databaseUnavailable(HttpServletRequest request, Model model) {
+        log.error("База данных недоступна: {} {}", request.getMethod(), request.getRequestURI());
+        model.addAttribute("status", HttpStatus.SERVICE_UNAVAILABLE.value());
+        return "error";
     }
 
     @ExceptionHandler(NotFoundException.class)

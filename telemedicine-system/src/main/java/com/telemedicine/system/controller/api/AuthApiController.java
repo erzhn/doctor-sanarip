@@ -11,12 +11,14 @@ import com.telemedicine.system.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,9 +39,11 @@ public class AuthApiController {
     @PostMapping("/auth/login")
     @Operation(summary = "Получить токен по логину и паролю")
     @SecurityRequirements
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
-        Authentication auth = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password()));
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        UsernamePasswordAuthenticationToken credentials =
+                UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password());
+        credentials.setDetails(new WebAuthenticationDetails(http)); // адрес нужен для ограничения числа попыток
+        Authentication auth = authenticationManager.authenticate(credentials);
         return new TokenResponse(jwtService.issue((UserPrincipal) auth.getPrincipal()), "Bearer",
                 properties.security().jwtTtl().toSeconds());
     }

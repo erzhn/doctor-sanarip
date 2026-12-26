@@ -11,7 +11,8 @@ import org.springframework.validation.annotation.Validated;
 /** Настройки приложения с префиксом app: проверяются при старте. */
 @Validated
 @ConfigurationProperties("app")
-public record AppProperties(@Valid @NotNull Security security, @Valid @NotNull Booking booking, Admin admin) {
+public record AppProperties(@Valid @NotNull Security security, @Valid @NotNull Booking booking,
+                            @Valid @NotNull Pharmacy pharmacy, Admin admin) {
 
     public record Security(
             @NotNull @Size(min = 16, message = "задайте ENCRYPTION_KEY не короче 16 символов (см. .env.example)")
@@ -20,7 +21,10 @@ public record AppProperties(@Valid @NotNull Security security, @Valid @NotNull B
             @NotNull Duration jwtTtl) {
     }
 
-    public record Booking(@Min(0) int minHoursBeforeChange) {
+    public record Booking(@Min(0) int minHoursBeforeChange, @Min(0) int startMinutesBefore) {
+    }
+
+    public record Pharmacy(@Min(1) int prescriptionValidDays) {
     }
 
     public record Admin(String username, String password) {

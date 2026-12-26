@@ -5,6 +5,8 @@
     <section class="card auth">
         <h1>Вход</h1>
         <p class="alert alert--danger" role="alert" th:if="${param.error}">Неверный логин или пароль, либо учётная запись заблокирована.</p>
+        <p class="alert alert--danger" role="alert" th:if="${param.blocked}">Слишком много попыток входа. Подождите 15 минут и попробуйте снова.</p>
+        <p class="alert alert--danger" role="alert" th:if="${param.unavailable}">Сервис временно недоступен. Попробуйте через несколько минут.</p>
         <p class="alert alert--success" role="status" th:if="${param.logout}">Вы вышли из системы.</p>
         <p class="alert alert--warning" role="status" th:if="${param.expired}">Сессия завершена. Войдите снова.</p>
         <p class="alert alert--success" role="status" th:if="${param.registered}">Аккаунт создан. Теперь войдите.</p>

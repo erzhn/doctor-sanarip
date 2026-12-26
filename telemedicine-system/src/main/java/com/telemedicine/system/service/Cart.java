@@ -27,8 +27,17 @@ public class Cart implements Serializable {
         }
     }
 
-    public synchronized void clear() {
+    /** Забирает всё содержимое разом: второе нажатие «Оформить заказ» получит уже пустую корзину. */
+    public synchronized Map<Long, Integer> takeAll() {
+        Map<Long, Integer> taken = getQuantities();
         quantities.clear();
+        return taken;
+    }
+
+    /** Возвращает содержимое, если оформить заказ не удалось. */
+    public synchronized void putBack(Map<Long, Integer> taken) {
+        taken.forEach((medicineId, quantity) ->
+                quantities.merge(medicineId, quantity, (a, b) -> Math.min(MAX_QUANTITY, a + b)));
     }
 
     public synchronized Map<Long, Integer> getQuantities() {

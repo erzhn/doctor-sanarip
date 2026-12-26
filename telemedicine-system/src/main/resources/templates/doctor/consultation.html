@@ -11,7 +11,7 @@
     </div>
     <div class="row">
         <form th:if="${appointment.status.name() == 'PENDING'}" th:action="@{/doctor/confirm-appointment/{id}(id=${appointment.id})}" method="post"><button class="btn" type="submit">Подтвердить запись</button></form>
-        <form th:if="${appointment.status.name() == 'CONFIRMED'}" th:action="@{/doctor/consultation/{id}/start(id=${appointment.id})}" method="post"><button class="btn" type="submit">Начать консультацию</button></form>
+        <form th:if="${appointment.status.name() == 'CONFIRMED' and startAllowed}" th:action="@{/doctor/consultation/{id}/start(id=${appointment.id})}" method="post"><button class="btn" type="submit">Начать консультацию</button></form>
         <form th:if="${appointment.status.name() == 'IN_PROGRESS'}" th:action="@{/doctor/consultation/{id}/complete(id=${appointment.id})}" method="post"><button class="btn" type="submit">Завершить консультацию</button></form>
         <a class="btn btn--ghost" th:if="${appointment.chatAvailable}" th:href="@{/chat/{id}(id=${appointment.id})}">Открыть чат</a>
         <a class="btn btn--ghost" th:if="${appointment.chatAvailable and !appointment.completed}" th:href="@{/video-consultation}">Видеосвязь</a>
@@ -25,7 +25,8 @@
             <th:block th:if="${appointment.finishedAt}"><dt>Окончание</dt><dd th:text="${#temporals.format(appointment.finishedAt, 'dd.MM.yyyy HH:mm')}"></dd></th:block>
         </dl>
     </section>
-    <p class="alert" th:unless="${appointment.recordable}">Медицинская запись и рецепты станут доступны, когда вы начнёте консультацию.</p>
+    <p class="alert" th:unless="${appointment.recordable}">Медицинская запись и рецепты станут доступны, когда вы начнёте консультацию.
+        <span th:if="${appointment.open and !startAllowed}">Начать её можно с <time th:text="${#temporals.format(startAllowedFrom, 'dd.MM.yyyy HH:mm')}"></time>.</span></p>
     <div class="split" th:if="${appointment.recordable}">
         <section class="card">
             <h2>Медицинская запись</h2>
@@ -46,7 +47,8 @@
                     <h3 th:text="${p.medicine.name}"></h3>
                     <p th:text="${p.dosage}"></p>
                     <p class="muted" th:if="${!#strings.isEmpty(p.instructions)}" th:text="${p.instructions}"></p>
-                    <form th:action="@{/doctor/consultation/{id}/prescriptions/{pid}/delete(id=${appointment.id}, pid=${p.id})}" method="post" data-confirm="Удалить рецепт?">
+                    <p th:replace="~{fragments/parts :: prescriptionTerm(${p})}"></p>
+                    <form th:unless="${p.ordered}" th:action="@{/doctor/consultation/{id}/prescriptions/{pid}/delete(id=${appointment.id}, pid=${p.id})}" method="post" data-confirm="Удалить рецепт?">
                         <button class="btn btn--sm btn--danger" type="submit">Удалить</button>
                     </form>
                 </li>
@@ -57,6 +59,7 @@
                         <option value="">Выберите</option>
                         <option th:each="m : ${medicines}" th:value="${m.id}" th:text="${m.name}"></option>
                     </select></label>
+                <label class="field"><span>Упаковок</span><input type="number" name="quantity" min="1" max="20" value="1" required></label>
                 <label class="field"><span>Дозировка</span><input name="dosage" maxlength="200" placeholder="1 таблетка 2 раза в день" required></label>
                 <label class="field"><span>Как принимать</span><input name="instructions" maxlength="500" placeholder="После еды, 5 дней"></label>
                 <div><button class="btn" type="submit">Выписать рецепт</button></div>

@@ -6,6 +6,7 @@ import com.telemedicine.system.service.Cart;
 import com.telemedicine.system.service.PharmacyService;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -28,40 +29,49 @@ public class PharmacyController {
     @GetMapping("/pharmacy")
     public String catalog(@AuthenticationPrincipal UserPrincipal user, Model model) {
         model.addAttribute("medicines", pharmacyService.findCatalog());
-        model.addAttribute("prescribed", pharmacyService.findPrescribedIds(user.getId()));
+        model.addAttribute("prescribed", pharmacyService.findPrescribedQuantities(user.getId()));
         model.addAttribute("cartCount", cart.getCount());
         return "patient/pharmacy";
     }
 
     @GetMapping("/cart")
-    public String cart(Model model) {
-        List<PharmacyService.CartLine> lines = pharmacyService.findCartLines(cart.getQuantities());
+    public String cart(@AuthenticationPrincipal UserPrincipal user, Model model) {
+        List<PharmacyService.CartLine> lines = pharmacyService.findCartLines(user.getId(), cart.getQuantities());
         model.addAttribute("lines", lines);
         model.addAttribute("total", lines.stream().map(PharmacyService.CartLine::sum).reduce(BigDecimal.ZERO, BigDecimal::add));
-        model.addAttribute("maxQuantity", Cart.MAX_QUANTITY);
         return "patient/cart";
     }
 
     @PostMapping("/cart/add")
     public String add(@AuthenticationPrincipal UserPrincipal user, @RequestParam Long medicineId, RedirectAttributes flash) {
-        pharmacyService.requireAvailable(user.getId(), medicineId);
+        int inCart = cart.getQuantities().getOrDefault(medicineId, 0);
+        pharmacyService.requireAvailable(user.getId(), medicineId, inCart + 1);
         cart.add(medicineId);
         flash.addFlashAttribute("flashMessage", "Добавлено в корзину");
         return "redirect:/patient/pharmacy";
     }
 
     @PostMapping("/cart/update")
-    public String update(@RequestParam Long medicineId, @RequestParam int quantity) {
+    public String update(@AuthenticationPrincipal UserPrincipal user,
+                         @RequestParam Long medicineId, @RequestParam int quantity) {
+        if (quantity > 0) {
+            pharmacyService.requireAvailable(user.getId(), medicineId, quantity);
+        }
         cart.set(medicineId, quantity);
         return "redirect:/patient/cart";
     }
 
     @PostMapping("/orders")
     public String placeOrder(@AuthenticationPrincipal UserPrincipal user, RedirectAttributes flash) {
-        MedicineOrder order = pharmacyService.placeOrder(user.getId(), cart.getQuantities());
-        cart.clear();
-        flash.addFlashAttribute("flashMessage", "Заказ №%d оформлен".formatted(order.getId()));
-        return "redirect:/patient/orders";
+        Map<Long, Integer> quantities = cart.takeAll();
+        try {
+            MedicineOrder order = pharmacyService.placeOrder(user.getId(), quantities);
+            flash.addFlashAttribute("flashMessage", "Заказ №%d оформлен".formatted(order.getId()));
+            return "redirect:/patient/orders";
+        } catch (RuntimeException e) {
+            cart.putBack(quantities);
+            throw e;
+        }
     }
 
     @GetMapping("/orders")

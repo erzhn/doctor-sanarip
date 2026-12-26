@@ -13,6 +13,7 @@ import com.telemedicine.system.service.PharmacyService;
 import com.telemedicine.system.service.SlotService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -138,7 +139,11 @@ public class DoctorController {
     }
 
     private String consultationPage(UserPrincipal user, Long id, Model model) {
-        model.addAttribute("appointment", appointmentService.getForDoctor(id, user.getId()));
+        Appointment appointment = appointmentService.getForDoctor(id, user.getId());
+        LocalDateTime startAllowedFrom = appointmentService.startAllowedFrom(appointment);
+        model.addAttribute("appointment", appointment);
+        model.addAttribute("startAllowedFrom", startAllowedFrom);
+        model.addAttribute("startAllowed", !LocalDateTime.now().isBefore(startAllowedFrom));
         if (!model.containsAttribute("recordForm")) {
             model.addAttribute("recordForm", medicalRecordService.findRecord(id, user.getId())
                     .map(MedicalRecordForm::new).orElseGet(MedicalRecordForm::new));

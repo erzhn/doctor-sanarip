@@ -13,6 +13,20 @@ document.addEventListener('submit', event => {
     }
 });
 
+// Повторное нажатие, пока форма отправляется, не создаёт второй заказ или запись
+document.addEventListener('submit', event => {
+    if (event.defaultPrevented) return;
+    if (event.target.dataset.sending) {
+        event.preventDefault();
+        return;
+    }
+    event.target.dataset.sending = 'true';
+});
+// Кнопка «Назад» может вернуть страницу в том же состоянии: формы снова должны работать
+window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form[data-sending]').forEach(form => delete form.dataset.sending);
+});
+
 // Поля врача видны, только когда выбрана роль «Врач»
 const roleSelect = document.querySelector('[data-role-select]');
 if (roleSelect) {

@@ -8,6 +8,7 @@ import com.telemedicine.system.security.UserPrincipal;
 import com.telemedicine.system.service.DirectoryService;
 import com.telemedicine.system.service.DoctorService;
 import com.telemedicine.system.service.UserService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -55,17 +56,19 @@ public class ProfileController {
         if (errors.hasErrors()) {
             return page(user, model);
         }
-        doctorService.updateProfile(user.getId(), form);
-        flash.addFlashAttribute("flashMessage", "Данные врача сохранены");
+        boolean needsReview = doctorService.updateProfile(user.getId(), form);
+        flash.addFlashAttribute("flashMessage", needsReview
+                ? "Данные сохранены. Пациенты увидят вас снова, когда администратор проверит новую специальность."
+                : "Данные врача сохранены");
         return "redirect:/profile";
     }
 
     @PostMapping("/password")
-    public String changePassword(@AuthenticationPrincipal UserPrincipal user,
+    public String changePassword(@AuthenticationPrincipal UserPrincipal user, HttpSession session,
                                  @Valid PasswordForm form, BindingResult errors, RedirectAttributes flash) {
         FormErrors.throwFirst(errors);
-        userService.changePassword(user.getId(), form);
-        flash.addFlashAttribute("flashMessage", "Пароль изменён");
+        userService.changePassword(user.getId(), form, session.getId());
+        flash.addFlashAttribute("flashMessage", "Пароль изменён. На других устройствах нужно войти заново.");
         return "redirect:/profile";
     }
 
