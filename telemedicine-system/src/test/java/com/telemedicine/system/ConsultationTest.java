@@ -61,6 +61,20 @@ class ConsultationTest extends IntegrationTest {
     }
 
     @Test
+    void prescriptionAndChatAreEncryptedInDatabase() {
+        Appointment visit = given.inProgress(patient, doctor);
+        prescribe(visit, prescriptionMedicine(), 1);
+        chat.send(visit.getId(), patient.getId(), "Болит горло");
+
+        assertThat(jdbc.queryForObject("select dosage from prescriptions where appointment_id = ?", String.class, visit.getId()))
+                .startsWith("v1:").doesNotContain("таблетка");
+        assertThat(jdbc.queryForObject("select message from chat_messages where appointment_id = ?", String.class, visit.getId()))
+                .startsWith("v1:").doesNotContain("горло");
+        assertThat(records.findPrescriptions(visit.getId(), patient.getId()).get(0).getDosage()).isEqualTo("1 таблетка в день");
+        assertThat(chat.read(visit.getId(), doctor.getId(), 0L).get(0).text()).isEqualTo("Болит горло");
+    }
+
+    @Test
     void medicalTextIsEncryptedInDatabase() {
         Appointment visit = given.inProgress(patient, doctor);
         records.save(doctor.getId(), visit.getId(), record("Острый бронхит"));
@@ -165,7 +179,7 @@ class ConsultationTest extends IntegrationTest {
         pharmacy.cancelByPatient(patient.getId(), order.getId());
         assertThat(pharmacy.findPrescribedQuantities(patient.getId())).containsEntry(medicine.getId(), 2);
         records.deletePrescription(doctor.getId(), visit.getId(), prescriptionId);
-        assertThat(pharmacy.findOrders(patient.getId())).as("отменённый заказ остаётся в истории").hasSize(1);
+        assertThat(pharmacy.findOrders(patient.getId(), 1)).as("отменённый заказ остаётся в истории").hasSize(1);
     }
 
     @Test

@@ -2,10 +2,13 @@ package com.telemedicine.system;
 
 import com.jayway.jsonpath.JsonPath;
 import com.telemedicine.system.dto.PasswordForm;
+import com.telemedicine.system.dto.UserForm;
 import com.telemedicine.system.model.Appointment;
 import com.telemedicine.system.model.Role;
+import com.telemedicine.system.model.User;
 import com.telemedicine.system.security.LoginAttempts;
 import com.telemedicine.system.security.UserPrincipal;
+import com.telemedicine.system.service.UserDeletionService;
 import com.telemedicine.system.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +23,8 @@ class ApiTest extends IntegrationTest {
 
     @Autowired
     private UserService users;
+    @Autowired
+    private UserDeletionService deletion;
 
     @Test
     void patientBooksThroughApi() throws Exception {
@@ -66,6 +71,18 @@ class ApiTest extends IntegrationTest {
         form.setCurrentPassword(Fixtures.PASSWORD);
         form.setNewPassword("NewPassword2");
         users.changePassword(patient.getId(), form, "session");
+        mvc.perform(get("/api/me").header("Authorization", token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenOfDeletedUserDoesNotFitNewOwnerOfLogin() throws Exception {
+        UserForm form = given.form(Role.PATIENT);
+        User before = users.create(form, true);
+        String token = login(new UserPrincipal(before));
+        deletion.delete(given.user(Role.ADMIN).getId(), before.getId());
+        mvc.perform(get("/api/me").header("Authorization", token)).andExpect(status().isUnauthorized());
+
+        users.create(form, true);
         mvc.perform(get("/api/me").header("Authorization", token)).andExpect(status().isUnauthorized());
     }
 

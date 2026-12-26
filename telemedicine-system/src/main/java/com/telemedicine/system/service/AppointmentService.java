@@ -75,6 +75,7 @@ public class AppointmentService {
     @Transactional
     public Appointment book(Long patientId, Long slotId) {
         User patient = lockPatient(patientId);
+        requireBelowLimit(patientId);
         DoctorSlot slot = lockFreeSlot(slotId, patientId, 0);
 
         Appointment appointment = new Appointment();
@@ -200,6 +201,15 @@ public class AppointmentService {
     private User lockPatient(Long patientId) {
         return userRepository.findByIdForUpdate(patientId)
                 .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
+    }
+
+    /** Не даёт одному пациенту занять всё расписание. Приёмы, время которых прошло, не считаются. */
+    private void requireBelowLimit(Long patientId) {
+        int limit = properties.booking().maxOpenAppointments();
+        if (appointmentRepository.countByPatientIdAndStatusInAndDateTimeAfter(patientId, OPEN, LocalDateTime.now()) >= limit) {
+            throw new BusinessException("Предстоящих записей может быть не больше %d. Отмените ненужную или дождитесь приёма"
+                    .formatted(limit));
+        }
     }
 
     /** @param movedAppointmentId запись, которую переносят, или 0: сама себе она не мешает */

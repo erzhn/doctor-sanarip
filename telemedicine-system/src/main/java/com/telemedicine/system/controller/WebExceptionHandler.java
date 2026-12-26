@@ -4,7 +4,6 @@ import com.telemedicine.system.exception.BusinessException;
 import com.telemedicine.system.exception.NotFoundException;
 import com.telemedicine.system.security.UserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
-import java.net.URI;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -58,27 +57,8 @@ public class WebExceptionHandler {
 
     private static String redirectBack(String message, HttpServletRequest request) {
         RequestContextUtils.getOutputFlashMap(request).put("flashError", message);
-        return "redirect:" + previousPath(request);
-    }
-
-    /** Путь страницы, с которой пришёл запрос. Чужой адрес не используется: берётся только путь. */
-    private static String previousPath(HttpServletRequest request) {
         String fallback = request.getUserPrincipal() instanceof Authentication auth
                 && auth.getPrincipal() instanceof UserPrincipal user ? HomeController.dashboardOf(user) : "/login";
-        String referer = request.getHeader("Referer");
-        if (referer == null) {
-            return fallback;
-        }
-        try {
-            URI uri = URI.create(referer);
-            String path = uri.getRawPath();
-            boolean samePage = request.getMethod().equals("GET") && request.getRequestURI().equals(path);
-            if (path == null || !path.startsWith("/") || path.startsWith("//") || samePage) {
-                return fallback;
-            }
-            return uri.getRawQuery() == null ? path : path + "?" + uri.getRawQuery();
-        } catch (IllegalArgumentException e) {
-            return fallback;
-        }
+        return PreviousPage.redirect(request, fallback);
     }
 }

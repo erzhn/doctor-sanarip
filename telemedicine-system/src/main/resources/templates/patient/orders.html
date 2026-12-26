@@ -3,7 +3,7 @@
 <body>
 <div id="content" th:remove="tag">
     <div class="page-head"><h1>Заказы лекарств</h1><a class="btn btn--ghost" th:href="@{/patient/pharmacy}">В аптеку</a></div>
-    <p class="card empty" th:if="${#lists.isEmpty(orders)}">Заказов пока нет.</p>
+    <p class="card empty" th:if="${orders.empty}">Заказов пока нет.</p>
     <section class="card" th:each="o : ${orders}">
         <div class="row row--between">
             <h2 th:text="|Заказ №${o.id}|"></h2>
@@ -25,6 +25,7 @@
             </form>
         </div>
     </section>
+    <th:block th:replace="~{fragments/parts :: pager(${orders}, '/patient/orders', null)}"/>
 </div>
 </body>
 </html>

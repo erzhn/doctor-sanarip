@@ -4,6 +4,7 @@ import com.telemedicine.system.model.MedicineOrder;
 import com.telemedicine.system.security.UserPrincipal;
 import com.telemedicine.system.service.Cart;
 import com.telemedicine.system.service.PharmacyService;
+import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -75,15 +76,16 @@ public class PharmacyController {
     }
 
     @GetMapping("/orders")
-    public String orders(@AuthenticationPrincipal UserPrincipal user, Model model) {
-        model.addAttribute("orders", pharmacyService.findOrders(user.getId()));
+    public String orders(@AuthenticationPrincipal UserPrincipal user, @RequestParam(defaultValue = "1") int page, Model model) {
+        model.addAttribute("orders", pharmacyService.findOrders(user.getId(), page));
         return "patient/orders";
     }
 
     @PostMapping("/orders/{id}/cancel")
-    public String cancel(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id, RedirectAttributes flash) {
+    public String cancel(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id,
+                         HttpServletRequest request, RedirectAttributes flash) {
         pharmacyService.cancelByPatient(user.getId(), id);
         flash.addFlashAttribute("flashMessage", "Заказ отменён");
-        return "redirect:/patient/orders";
+        return PreviousPage.redirect(request, "/patient/orders");
     }
 }

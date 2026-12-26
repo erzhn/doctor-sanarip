@@ -33,6 +33,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @EntityGraph(attributePaths = {"patient", "doctor.user", "doctor.specialty"})
     List<Appointment> findAllByOrderByDateTimeDesc(Pageable pageable);
 
+    long countByPatientIdAndStatusInAndDateTimeAfter(Long patientId, Collection<AppointmentStatus> statuses, LocalDateTime dateTime);
+
+    /** Участвовал ли пользователь хотя бы в одной записи, как пациент или как врач. */
+    @Query("select count(a) > 0 from Appointment a where a.patient.id = :userId or a.doctor.user.id = :userId")
+    boolean existsByParticipant(Long userId);
+
     boolean existsBySlotIdAndStatusNot(Long slotId, AppointmentStatus status);
 
     /** Есть ли у пациента запись, которая пересекается с интервалом. exceptId: переносимая запись или 0. */

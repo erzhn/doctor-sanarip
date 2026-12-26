@@ -4,6 +4,10 @@ import com.telemedicine.system.dto.UserForm;
 import com.telemedicine.system.model.Role;
 import com.telemedicine.system.repository.UserRepository;
 import com.telemedicine.system.service.UserService;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -21,6 +25,7 @@ public class AdminInitializer implements ApplicationRunner {
     private final UserRepository userRepository;
     private final UserService userService;
     private final AppProperties properties;
+    private final Validator validator;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -37,6 +42,12 @@ public class AdminInitializer implements ApplicationRunner {
         form.setPassword(admin.password());
         form.setFullName("Администратор");
         form.setRole(Role.ADMIN);
+        // Те же правила, что и на странице регистрации: пароль «123» не подойдёт
+        Set<ConstraintViolation<UserForm>> mistakes = validator.validate(form);
+        if (!mistakes.isEmpty()) {
+            throw new IllegalStateException("Администратор не создан, исправьте ADMIN_USERNAME и ADMIN_PASSWORD. "
+                    + mistakes.stream().map(ConstraintViolation::getMessage).sorted().collect(Collectors.joining(". ")));
+        }
         userService.create(form, true);
         log.info("Создан первый администратор");
     }

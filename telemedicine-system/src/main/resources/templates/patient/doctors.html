@@ -39,7 +39,7 @@
             <p class="small muted" th:if="${d.totalReviews == 0}">Отзывов пока нет</p>
             <p th:if="${!#strings.isEmpty(d.bio)}" th:text="${#strings.abbreviate(d.bio, 140)}"></p>
             <div class="row row--between">
-                <strong th:text="${#numbers.formatDecimal(d.consultationPrice, 1, 'NONE', 2, 'COMMA') + ' сом'}"></strong>
+                <strong><th:block th:replace="~{fragments/parts :: price(${d})}"/></strong>
                 <a class="btn btn--sm" th:href="@{/patient/book-appointment/{id}(id=${d.id})}">Записаться</a>
             </div>
         </article>

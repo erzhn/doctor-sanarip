@@ -12,10 +12,10 @@ import com.telemedicine.system.repository.DoctorRepository;
 import com.telemedicine.system.repository.SpecialtyRepository;
 import com.telemedicine.system.repository.UserRepository;
 import com.telemedicine.system.security.UserPrincipal;
-import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -87,9 +87,11 @@ public class UserService {
         return userRepository.findById(id).orElseThrow(() -> new NotFoundException("Пользователь не найден"));
     }
 
+    /** @param text часть ФИО или логина */
     @Transactional(readOnly = true)
-    public List<User> findAll() {
-        return userRepository.findAllByOrderByCreatedAtDesc();
+    public Page<User> search(String text, int page) {
+        String query = text.trim().toLowerCase(Locale.ROOT);
+        return Pages.load(page, p -> userRepository.search(query, p));
     }
 
     @Transactional
@@ -146,7 +148,7 @@ public class UserService {
     }
 
     /** Завершает сессии и отзывает токены API, чтобы блокировка, новая роль или пароль подействовали сразу. */
-    private void signOut(User user, String exceptSessionId) {
+    void signOut(User user, String exceptSessionId) {
         user.setTokenVersion(user.getTokenVersion() + 1);
         for (Object principal : sessionRegistry.getAllPrincipals()) {
             if (principal instanceof UserPrincipal signedIn && signedIn.getId().equals(user.getId())) {

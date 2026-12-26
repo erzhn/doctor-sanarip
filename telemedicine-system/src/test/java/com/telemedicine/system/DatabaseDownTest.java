@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Останавливает свою копию PostgreSQL и проверяет, что посетитель видит понятное сообщение, а не сбой. */
 @DirtiesContext
-@TestPropertySource(properties = "test.own-database=true")
+@TestPropertySource(properties = "spring.datasource.hikari.connection-timeout=1000")
 class DatabaseDownTest extends IntegrationTest {
 
     @Autowired

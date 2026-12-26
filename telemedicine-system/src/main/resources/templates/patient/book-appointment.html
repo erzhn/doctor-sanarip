@@ -26,7 +26,7 @@
                 </div>
             </fieldset>
             <div class="row row--between sticky-actions">
-                <span>Стоимость приёма: <strong th:text="${#numbers.formatDecimal(doctor.consultationPrice, 1, 'NONE', 2, 'COMMA') + ' сом'}"></strong></span>
+                <span>Стоимость приёма: <strong><th:block th:replace="~{fragments/parts :: price(${doctor})}"/></strong></span>
                 <button class="btn" type="submit" th:text="${appointment != null ? 'Перенести запись' : 'Записаться'}"></button>
             </div>
         </form>

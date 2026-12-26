@@ -1,5 +1,6 @@
 package com.telemedicine.system.model;
 
+import com.telemedicine.system.security.EncryptedStringConverter;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -8,6 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Formula;
 
+/** Рецепт. Дозировка и способ приёма в базе хранятся зашифрованными. */
 @Entity
 @Table(name = "prescriptions")
 @Getter
@@ -27,10 +29,12 @@ public class Prescription {
     @JoinColumn(name = "medicine_id", nullable = false)
     private Medicine medicine;
 
-    @Column(nullable = false, length = 200)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String dosage;
 
-    @Column(length = 500)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(columnDefinition = "TEXT")
     private String instructions;
 
     /** На сколько упаковок выписан рецепт. */

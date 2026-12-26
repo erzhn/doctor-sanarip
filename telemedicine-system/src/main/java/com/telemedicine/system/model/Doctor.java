@@ -46,4 +46,9 @@ public class Doctor {
     /** Пациенты видят врача только после проверки администратором. */
     @Column(nullable = false)
     private boolean approved;
+
+    /** У нового врача стоимость 0, пока он не заполнит профиль. */
+    public boolean isPriceSpecified() {
+        return consultationPrice.signum() > 0;
+    }
 }

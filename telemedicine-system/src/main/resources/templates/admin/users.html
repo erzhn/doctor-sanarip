@@ -3,7 +3,15 @@
 <body>
 <div id="content" th:remove="tag">
     <div class="page-head"><h1>Пользователи</h1></div>
-    <section class="card">
+    <form class="card form form--row" method="get" th:action="@{/admin/users}" role="search">
+        <label class="field"><span>ФИО или логин</span><input type="search" name="q" th:value="${q}" maxlength="160"></label>
+        <button class="btn" type="submit">Найти</button>
+    </form>
+    <div class="card empty" th:if="${users.empty}">
+        <p>Никого не нашли.</p>
+        <a class="btn btn--ghost btn--sm" th:href="@{/admin/users}">Показать всех</a>
+    </div>
+    <section class="card" th:unless="${users.empty}">
         <div class="table-wrap">
             <table>
                 <thead><tr><th>ФИО</th><th>Логин</th><th>Роль</th><th>Состояние</th><th>Действия</th></tr></thead>
@@ -22,6 +30,7 @@
                     <td>
                         <span class="muted small" th:if="${self}">Это вы</span>
                         <div class="row" th:unless="${self}">
+                            <a class="btn btn--sm btn--ghost" th:href="@{/admin/users/{id}(id=${u.id})}">Изменить</a>
                             <form th:if="${doctor != null and !doctor.approved}" th:action="@{/admin/users/{id}/approve(id=${u.id})}" method="post">
                                 <input type="hidden" name="specialtyId" th:value="${doctor.specialty.id}">
                                 <button class="btn btn--sm" type="submit">Подтвердить врача</button>
@@ -40,6 +49,7 @@
                 </tbody>
             </table>
         </div>
+        <th:block th:replace="~{fragments/parts :: pager(${users}, '/admin/users', ${q})}"/>
     </section>
     <section class="card auth">
         <h2>Новый пользователь</h2>

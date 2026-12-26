@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface DoctorSlotRepository extends JpaRepository<DoctorSlot, Long> {
@@ -15,6 +16,15 @@ public interface DoctorSlotRepository extends JpaRepository<DoctorSlot, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from DoctorSlot s where s.id = :id")
     Optional<DoctorSlot> findByIdForUpdate(Long id);
+
+    /** Блокирует всё расписание врача: перед удалением его учётной записи. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from DoctorSlot s where s.doctor.user.id = :userId order by s.id")
+    List<DoctorSlot> lockAllOfDoctor(Long userId);
+
+    @Modifying
+    @Query("delete from DoctorSlot s where s.doctor.id = :doctorId")
+    void deleteByDoctorId(Long doctorId);
 
     @Query("""
             select s from DoctorSlot s

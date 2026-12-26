@@ -8,6 +8,8 @@ import com.telemedicine.system.model.Specialty;
 import com.telemedicine.system.repository.DoctorRepository;
 import com.telemedicine.system.repository.SpecialtyRepository;
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,11 +36,16 @@ public class DoctorService {
             case "price" -> Sort.by("consultationPrice", "user.fullName");
             default -> Sort.by("user.fullName");
         };
-        return doctorRepository.search(
+        List<Doctor> doctors = doctorRepository.search(
                 text == null ? "" : text.trim().toLowerCase(Locale.ROOT),
                 specialtyId == null ? 0 : specialtyId,
                 minRating == null ? BigDecimal.ZERO : minRating,
                 order);
+        if (!"price".equals(sort)) {
+            return doctors;
+        }
+        // Врачи без цены не самые дешёвые, им место в конце. Остальной порядок сохраняется
+        return doctors.stream().sorted(Comparator.comparing(doctor -> !doctor.isPriceSpecified())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -67,9 +74,10 @@ public class DoctorService {
                 .orElseThrow(() -> new NotFoundException("Профиль врача не найден"));
     }
 
+    /** Профили врачей по номерам пользователей. Для пациентов и администраторов профиля нет. */
     @Transactional(readOnly = true)
-    public Map<Long, Doctor> findAllByUserId() {
-        return doctorRepository.findAllByOrderById().stream()
+    public Map<Long, Doctor> findByUserIds(Collection<Long> userIds) {
+        return doctorRepository.findByUserIdIn(userIds).stream()
                 .collect(Collectors.toMap(d -> d.getUser().getId(), d -> d));
     }
 
